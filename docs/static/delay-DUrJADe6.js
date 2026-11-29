@@ -1,0 +1,1 @@
+import{n as r}from"./rolldown-runtime-C_JJxWoe.js";function n(r){return new Promise(n=>{setTimeout(()=>{n()},r)})}var o=r(()=>{});export{o as n,n as t};

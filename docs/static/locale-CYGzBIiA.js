@@ -1,0 +1,1 @@
+import{s as e}from"./ipcrenderer-util-Cgmiwaia.js";function t(t,o){if(!o||"object"!=typeof o)return;const r=Object.fromEntries(Object.entries(o).filter(([,e])=>"string"==typeof e));e("woodenFish:locale",{locale:t,messages:r}).catch(()=>{})}export{t as syncWoodenFishLocale};

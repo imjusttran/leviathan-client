@@ -1,0 +1,1 @@
+var r=[];function o(o,d){return r.some(r=>r.vendorId===o&&r.productId===d)}export{o as isViaCandidate};

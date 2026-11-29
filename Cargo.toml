@@ -1,0 +1,19 @@
+[package]
+name = "atk-hub"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tao = "0.30"
+tray-icon = "0.19"
+wry = "0.47"
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

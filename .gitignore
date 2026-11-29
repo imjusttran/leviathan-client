@@ -1,0 +1,7 @@
+/target/
+*.pdb
+*.tmp
+assets/app.asar
+assets/WebView2Loader.dll
+.DS_Store
+Thumbs.db

@@ -1,0 +1,260 @@
+[
+  {
+    "id": 1,
+    "name": "万磁王轴",
+    "color": "#d41919",
+    "image": "kom",
+    "textColor": "#cfcfcf"
+  },
+  {
+    "id": 2,
+    "name": "TTC万磁王POM",
+    "color": "#e4e4e4",
+    "textColor": "#858182"
+  },
+  {
+    "id": 3,
+    "name": "白蛇轴",
+    "color": "#e4e4e4",
+    "image": "whiteSnake",
+    "textColor": "#858182"
+  },
+  {
+    "id": 4,
+    "name": "TTC天王电竞",
+    "color": "#33FF33"
+  },
+  {
+    "id": 5,
+    "name": "TTC天王标准",
+    "color": "#33FFFF"
+  },
+  {
+    "id": 6,
+    "name": "TTC天王SE",
+    "color": "#33FFFFFF"
+  },
+  {
+    "id": 7,
+    "name": "磁玉Pro",
+    "color": "#82c8bb",
+    "image": "jadePro",
+    "textColor": "#d8ede2"
+  },
+  {
+    "id": 8,
+    "name": "磁玉Gaming",
+    "color": "#b4cac4",
+    "image": "jadeGaming",
+    "textColor": "#7e7f7f"
+  },
+  {
+    "id": 9,
+    "name": "佳达隆小磁玉轴",
+    "color": "#9933FF"
+  },
+  {
+    "id": 10,
+    "name": "佳达隆磁白轴",
+    "color": "#FF33FF"
+  },
+  {
+    "id": 11,
+    "name": "佳达隆磁绿轴",
+    "color": "#FF3399"
+  },
+  {
+    "id": 12,
+    "name": "利维坦轴",
+    "color": "#B9D2DA",
+    "image": "leviathan",
+    "textColor": "#AAADAE"
+  },
+  {
+    "id": 13,
+    "name": "ASPAS轴",
+    "color": "#7F3BF5"
+  },
+  {
+    "id": 14,
+    "name": "思维奇-磁皇轴",
+    "color": "#CCFF99"
+  },
+  {
+    "id": 15,
+    "name": "泰山轴",
+    "color": "#9DE4FF"
+  },
+  {
+    "id": 16,
+    "name": "凯华磁神轴",
+    "color": "#66CCCC"
+  },
+  {
+    "id": 17,
+    "name": "禾金-昆仑磁轴",
+    "color": "#9999FF"
+  },
+  {
+    "id": 18,
+    "name": "禾金-定制轴",
+    "color": "#F57AC0"
+  },
+  {
+    "id": 19,
+    "name": "华诺-欧米茄轴",
+    "color": "#663399"
+  },
+  {
+    "id": 20,
+    "name": "Owlab",
+    "color": "#93847A",
+    "image": "ow",
+    "textColor": "#C9C9C9"
+  },
+  {
+    "id": 21,
+    "name": "狼轴",
+    "color": "#6865B0",
+    "image": "wolf",
+    "textColor": "#F6F6F6"
+  },
+  {
+    "id": 22,
+    "name": "磁玉Ultra轴",
+    "color": "#008615"
+  },
+  {
+    "id": 23,
+    "name": "利维坦Ultra轴",
+    "image": "leviathanUltra",
+    "color": "#97A9F0",
+    "textColor": "#E0E0E0"
+  },
+  {
+    "id": 24,
+    "name": "雪刃轴",
+    "color": "#C6DFE5",
+    "image": "snowBlade",
+    "textColor": "#E5E5E5"
+  },
+  {
+    "id": 25,
+    "name": "烈刃轴",
+    "color": "#D7D2C6",
+    "image": "fierceBlade",
+    "textColor": "#A6A5A4"
+  },
+  {
+    "id": 26,
+    "name": "混元轴",
+    "color": "#242424",
+    "image": "hunYuan",
+    "textColor": "#ECECEC"
+  },
+  {
+    "id": 27,
+    "name": "乾坤轴",
+    "color": "#D8D8D9",
+    "image": "qianKun",
+    "textColor": "#FFFFFF"
+  },
+  {
+    "id": 28,
+    "name": "晶刃轴",
+    "color": "#5a5c60",
+    "image": "crystalBlade",
+    "textColor": "#FFFFFF"
+  },
+  {
+    "id": 29,
+    "name": "冰刃轴",
+    "color": "#787878",
+    "textColor": "#E5E5E5",
+    "image": "iceBlade"
+  },
+  {
+    "id": 30,
+    "name": "海妖轴",
+    "color": "#5466D1",
+    "image": "siren",
+    "textColor": "#D3D3D3"
+  },
+  {
+    "id": 31,
+    "name": "乾元轴",
+    "color": "#D1D1D1",
+    "image": "qianYuan",
+    "textColor": "#FFFFFF"
+  },
+  {
+    "id": 32,
+    "name": "璃刃轴",
+    "color": "#8F8F8F",
+    "image": "liReng",
+    "textColor": "#DCDCDC"
+  },
+  {
+    "id": 33,
+    "name": "星岚轴",
+    "color": "#8F8F8F",
+    "image": "xingLan",
+    "textColor": "#D0B4FC"
+  },
+  {
+    "id": 34,
+    "name": "雪刃轴Pro",
+    "color": "#C6DFE5",
+    "image": "snowBlade",
+    "textColor": "#E5E5E5"
+  },
+  {
+    "id": 35,
+    "name": "明刃轴",
+    "color": "#D4D4D4",
+    "image": "brightBlade",
+    "textColor": "#FDFDFD"
+  },
+  {
+    "id": 36,
+    "name": "钻石轴",
+    "color": "#C6DFE5",
+    "image": "snowBlade",
+    "textColor": "#E5E5E5"
+  },
+  {
+    "id": 37,
+    "name": "冰刃轴Pro",
+    "color": "#787878",
+    "textColor": "#E5E5E5",
+    "image": "iceBlade"
+  },
+  {
+    "id": 38,
+    "name": "银摄政王轴",
+    "color": "#F2F2F2",
+    "textColor": "#CBB5F7",
+    "image": "silverRegent"
+  },
+  {
+    "id": 39,
+    "name": "摄政王轴",
+    "color": "#F2F2F2",
+    "textColor": "#CBB5F7",
+    "image": "silverRegent"
+  },
+  {
+    "id": 41,
+    "name": "日冕轴",
+    "color": "#F2F2F2",
+    "textColor": "#b3b3b3",
+    "image": "solar-corona"
+  },
+  {
+    "id": 255,
+    "name": "万能轴体",
+    "color": "#fff",
+    "textColor": "#000",
+    "image": "universal"
+  }
+]
