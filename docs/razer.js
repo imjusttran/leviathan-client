@@ -1,4 +1,4 @@
-// Native Razer HID Driver for ATK HUB (90-byte Feature Report Protocol)
+// Native Razer HID Driver for Leviathan Client (90-byte Feature Report Protocol)
 // Protocol references: OpenMouse-Project/mouse-protocol (src/razer/codec.ts & devices.ts).
 (function () {
   if (typeof window === "undefined") return;
@@ -30,6 +30,7 @@
     0x0084: { name: "Razer DeathAdder V2", maxRate: 1000, maxDpi: 20000, txId: 0x1f, hasBattery: false, highRate: false, hasDpiButton: true, storage: 0x00 },
     0x0085: { name: "Razer Basilisk V2", maxRate: 1000, maxDpi: 20000, txId: 0x1f, hasBattery: false, highRate: false, hasDpiButton: true, storage: 0x00 },
     0x007a: { name: "Razer Viper Ultimate (Wired)", maxRate: 1000, maxDpi: 20000, txId: 0x3f, hasBattery: true, highRate: false, hasDpiButton: true, storage: 0x01 },
+    0x007b: { name: "Razer Viper Ultimate", maxRate: 1000, maxDpi: 20000, txId: 0x3f, hasBattery: true, highRate: false, hasDpiButton: true, storage: 0x01 },
     0x007c: { name: "Razer DeathAdder V2 Pro (Wired)", maxRate: 1000, maxDpi: 20000, txId: 0x3f, hasBattery: true, highRate: false, hasDpiButton: true, storage: 0x01 },
     0x007d: { name: "Razer DeathAdder V2 Pro", maxRate: 1000, maxDpi: 20000, txId: 0x3f, hasBattery: true, highRate: false, hasDpiButton: true, storage: 0x01 },
   };
@@ -97,6 +98,7 @@
         this._queue = Promise.resolve();
 
         const supports8k = this.meta.maxRate >= 8000;
+        const isWiredOnly = !this.meta.hasBattery || /\(Wired\)/i.test(this.meta.name);
         const buttons = [
           { label: "left", defaultLabel: "left", defaultKey: [0, 1, 1, 0, 0], changeKey: [0, 1, 1, 0, 0] },
           { label: "right", defaultLabel: "right", defaultKey: [0, 2, 1, 1, 0], changeKey: [0, 2, 1, 1, 0] },
@@ -110,7 +112,7 @@
 
         this._state = {
           name: opts.name || deviceHid?.custom?.deviceName || this.meta.name,
-          connectType: supports8k ? Xo.dongle8K : Xo.dongle1K,
+          connectType: isWiredOnly ? Xo.wired : (supports8k ? Xo.dongle8K : Xo.dongle1K),
           version: this.isDemo ? "Demo 1.12" : "Razer HID",
           battery: { battery: 0, power: this.isDemo ? 94 : 0 },
           mouseConfig: {
@@ -121,7 +123,7 @@
             keyDebounceTime: 2,
             sensorModel: 0,
             silentHeight: 2,
-            sleepTime: 5,
+            sleepTime: 300,
             sensorAngleEnable: false,
             sensorAngle: 0,
             dpiLevel: 2,
@@ -156,11 +158,11 @@
           try {
             const all = await navigator.hid.getDevices();
             const same = all.filter((d) => d.vendorId === RAZER_VID && d.productId === this.pid && d !== this.device);
-            // Prioritize single Generic Desktop Mouse collection (0x01:0x02) per OpenMouse hid.ts
+            // Prioritize non-blocked vendor/control HID interfaces before Generic Desktop Mouse (0x01:0x02)
             same.sort((a, b) => {
-              const score = (d) =>
-                d.collections?.length === 1 && d.collections[0].usagePage === 1 && d.collections[0].usage === 2 ? 0 : 1;
-              return score(a) - score(b);
+              const isStdMouse = (d) =>
+                d.collections?.length === 1 && d.collections[0].usagePage === 1 && d.collections[0].usage === 2 ? 1 : 0;
+              return isStdMouse(a) - isStdMouse(b);
             });
             candidates.push(...same);
           } catch (_) {}
@@ -265,7 +267,7 @@
       }
 
       async getMouseInfo() {
-        if (!this.isDemo && this._state.battery.power === 0) {
+        if (!this.isDemo && this.meta.hasBattery && this._state.battery.power === 0) {
           await this._readRealBattery().catch(() => {});
         }
         return this.result(true, { connectType: this._state.connectType, battery: this._state.battery });
@@ -338,9 +340,10 @@
       }
 
       async setMouseDpiConfig(cfg = {}) {
+        const levelChanged = typeof cfg.dpiLevel === "number" && cfg.dpiLevel !== this._state.mouseConfig.dpiLevel;
         if (typeof cfg.dpiLevel === "number") this._state.mouseConfig.dpiLevel = cfg.dpiLevel;
         if (typeof cfg.dpiTotal === "number") this._state.mouseConfig.dpiTotal = cfg.dpiTotal;
-        if (Array.isArray(cfg.dpiList)) await this.setMouseDpiValues(cfg);
+        if (Array.isArray(cfg.dpiList) || levelChanged) await this.setMouseDpiValues(cfg);
         return this.result(true, true);
       }
 
@@ -414,7 +417,7 @@
         if (typeof cfg?.sleepTime === "number") {
           this._state.mouseConfig.sleepTime = cfg.sleepTime;
           if (!this.isDemo && this.meta.hasBattery) {
-            const sec = Math.max(60, Math.round(cfg.sleepTime * 60));
+            const sec = Math.max(60, Math.round(cfg.sleepTime));
             await this._razerXfer(0x07, 0x03, 0x02, [(sec >> 8) & 0xff, sec & 0xff]).catch(() => {});
           }
         }
@@ -467,7 +470,7 @@
             name: label,
             deviceName: label,
             title: label,
-            sensor: meta.maxDpi >= 35000 ? "Focus Pro 35K" : "Focus Pro 30K",
+            sensor: meta.maxDpi >= 45000 ? "Focus Pro 45K" : meta.maxDpi >= 35000 ? "Focus Pro 35K" : "Focus Pro 30K",
             mouseCidMid: `RAZER,${pid.toString(16)}`,
             deviceFeatures: buildFeatures(Ar, meta),
             skin: [MW(qo.MOUSE)],
@@ -493,13 +496,11 @@
       allFilters.push({
         vendorId: RAZER_VID,
         productId: pid,
-        usagePage: 0x01,
-        usage: 0x02,
         custom: {
           name: meta.name,
           deviceName: meta.name,
           title: meta.name,
-          sensor: meta.maxDpi >= 35000 ? "Focus Pro 35K" : "Focus Pro 30K",
+          sensor: meta.maxDpi >= 45000 ? "Focus Pro 45K" : meta.maxDpi >= 35000 ? "Focus Pro 35K" : "Focus Pro 30K",
           mouseCidMid: `RAZER,${pid.toString(16)}`,
           deviceFeatures: buildFeatures(Ar, meta),
           skin: [MW(qo.MOUSE)],
@@ -507,6 +508,19 @@
         },
       });
     }
+    allFilters.push({
+      vendorId: RAZER_VID,
+      custom: {
+        name: "Razer Mouse",
+        deviceName: "Razer Mouse",
+        title: "Razer Mouse",
+        sensor: "Focus Pro",
+        mouseCidMid: "RAZER,0",
+        deviceFeatures: buildFeatures(Ar, getRazerMeta(0)),
+        skin: [MW(qo.MOUSE)],
+        firmwareMark: "razer-generic",
+      },
+    });
 
     const rzGroup = {
       controller: RazerController,
@@ -583,7 +597,7 @@
         try {
           syncRazerUi();
         } catch (_) {}
-      }, 120);
+      }, 250);
     });
     obs.observe(document.body, { childList: true, subtree: true });
   });

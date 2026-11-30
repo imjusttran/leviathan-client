@@ -123,10 +123,8 @@ def patch_index_html(html: str) -> str:
         '\n  <link rel="icon" type="image/png" href="./assets/leviathan-icon.png" />'
         '\n  <script src="./rebrand.js"></script>'
         '\n  <script src="./everglide.js"></script>'
-        '\n  <script src="./wlmouse.js"></script>'
         '\n  <script src="./logitech.js"></script>'
         '\n  <script src="./razer.js"></script>'
-        '\n  <script src="./brands.js"></script>'
     )
     if 'src="./rebrand.js"' not in html:
         html = html.replace("<head>", "<head>" + inject, 1)
@@ -136,7 +134,7 @@ def patch_use_device(js: str) -> str:
     expose = "window.__atkInternals={gm,pm,cse,XV,qo,No,Xo,Ar,pge,ERa,MW};"
     js = js.replace(
         "function fge(){gm.registerFilters(pge)}",
-        f"function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();if(window.__atkRegisterWlmouse)window.__atkRegisterWlmouse();if(window.__atkRegisterLogitech)window.__atkRegisterLogitech();if(window.__atkRegisterRazer)window.__atkRegisterRazer();if(window.__atkRegisterBrands)window.__atkRegisterBrands();gm.registerFilters(pge)}}",
+        f"function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();if(window.__atkRegisterLogitech)window.__atkRegisterLogitech();if(window.__atkRegisterRazer)window.__atkRegisterRazer();gm.registerFilters(pge)}}",
         1,
     )
     js = js.replace(
@@ -146,12 +144,7 @@ def patch_use_device(js: str) -> str:
     )
     js = js.replace(
         'w(Mee,{id:"performance-setting-sensor-rate"',
-        '(window.__atkInternals?.gm?.getCurrentApi()?.__isWlmouse||window.__atkInternals?.gm?.getCurrentApi()?.__isLogitech||window.__atkInternals?.gm?.getCurrentApi()?.__isRazer||window.__atkInternals?.gm?.getCurrentApi()?.__isVendorMouse)?Ke("",!0):w(Mee,{id:"performance-setting-sensor-rate"',
-        1,
-    )
-    js = js.replace(
-        'return i(a)||o(a)?[...[Vr.PAW3950,Vr.PAW3950DM].includes(h.value.sensor)?[{label:"0.7mm",value:3}]:[],...e]:[...e]',
-        'return a?.__isWlmouse?(a._model?.[4]?.includes(.7)?[{label:"0.7mm",value:3},...e]:[...e]):i(a)||o(a)?[...[Vr.PAW3950,Vr.PAW3950DM].includes(h.value.sensor)?[{label:"0.7mm",value:3}]:[],...e]:[...e]',
+        '(window.__atkInternals?.gm?.getCurrentApi()?.__isLogitech||window.__atkInternals?.gm?.getCurrentApi()?.__isRazer)?Ke("",!0):w(Mee,{id:"performance-setting-sensor-rate"',
         1,
     )
     return js + f"\n;{expose}\n"
@@ -175,6 +168,9 @@ def main():
             top = rel.split("/")[0]
             if top in SKIP_TOP:
                 continue
+            # Skip multi-MB Chinese font files on web (replaced with fast system-ui fallback in CSS)
+            if rel.startswith("static/OPPO-Sans-") or rel.startswith("static/HarmonyOS_Sans_"):
+                continue
             dest = os.path.join(DOCS, rel.replace("/", os.sep))
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             f.seek(data_base + off)
@@ -186,13 +182,21 @@ def main():
                 data = WEB_IPC_SHIM_JS.encode("utf-8")
             elif rel.startswith("static/useDevice-") and rel.endswith(".js"):
                 data = patch_use_device(data.decode("utf-8")).encode("utf-8")
+            elif rel.endswith(".css"):
+                css_txt = data.decode("utf-8", errors="ignore")
+                css_txt = re.sub(
+                    r"url\([^)]*(?:OPPO-Sans|HarmonyOS_Sans_)[^)]*\)\s*(?:format\([^)]*\))?",
+                    'local("Segoe UI"),local("Inter"),local("system-ui")',
+                    css_txt,
+                )
+                data = css_txt.encode("utf-8")
 
             with open(dest, "wb") as out:
                 out.write(data)
             count += 1
 
     # Copy native JS drivers & rebrand script
-    for js_name in ("rebrand.js", "everglide.js", "wlmouse.js", "logitech.js", "razer.js", "brands.js"):
+    for js_name in ("rebrand.js", "everglide.js", "logitech.js", "razer.js"):
         shutil.copy2(os.path.join(SRC_DIR, js_name), os.path.join(DOCS, js_name))
 
     # Copy Leviathan icons (and replace icons/icon.ico + desktop-logo.png + favicon.ico)

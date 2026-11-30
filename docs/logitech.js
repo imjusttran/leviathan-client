@@ -1,5 +1,5 @@
-// Native Logitech HID++ 2.0 & Superstrike HITS Driver for ATK HUB
-// Integrates directly into ATK HUB's XV mouse driver architecture (no separate hub).
+// Native Logitech HID++ 2.0 & Superstrike HITS Driver for Leviathan Client
+// Integrates directly into the universal XV mouse driver architecture.
 // Protocol references: OpenMouse-Project/mouse-protocol (src/logitech & src/drivers/logitech).
 (function () {
   if (typeof window === "undefined") return;
@@ -52,9 +52,9 @@
     return (
       LOGITECH_MODELS[pid] || {
         name: RECEIVER_PIDS.has(pid) ? "Logitech Lightspeed Mouse" : "Logitech G Mouse",
-        maxRate: 1000,
+        maxRate: pid === 0xc548 ? 8000 : 1000,
         wiredMaxRate: 1000,
-        maxDpi: 25600,
+        maxDpi: pid === 0xc548 ? 44000 : 25600,
         hasHits: false,
       }
     );
@@ -164,11 +164,12 @@
         this._queue = Promise.resolve();
 
         const supports8k = this.meta.maxRate >= 8000;
+        const isWiredOnly = this.pid === 0xc08b || this.pid === 0xc092;
         this._state = {
           name: opts.name || deviceHid?.custom?.deviceName || this.meta.name,
-          connectType: supports8k ? Xo.dongle8K : Xo.dongle1K,
+          connectType: isWiredOnly ? Xo.wired : (supports8k ? Xo.dongle8K : Xo.dongle1K),
           version: this.isDemo ? "Demo 1.0.0" : "HID++ 2.0",
-          battery: { battery: 0, power: 96 },
+          battery: { battery: 0, power: this.isDemo ? 96 : 0 },
           mouseConfig: {
             reportRate: supports8k ? 4000 : 1000,
             moveSync: 1,
@@ -177,7 +178,7 @@
             keyDebounceTime: 2,
             sensorModel: 0,
             silentHeight: 2,
-            sleepTime: 1,
+            sleepTime: 300,
             sensorAngleEnable: false,
             sensorAngle: 0,
             dpiLevel: 2,
@@ -415,6 +416,8 @@
 
           const fExtRate = await this._getFeatureIndex(FEAT.EXTENDED_RATE);
           if (fExtRate) {
+            this.meta = { ...this.meta, maxRate: 8000, maxDpi: Math.max(this.meta.maxDpi || 25600, 44000) };
+            this._state.connectType = Xo.dongle8K;
             try {
               const r = await this._hidppRequest(fExtRate, 0x20);
               if (r && r[3] < REPORT_RATES_HZ.length) this._state.mouseConfig.reportRate = codeToRate(r[3]);
@@ -560,9 +563,10 @@
       }
 
       async setMouseDpiConfig(cfg = {}) {
+        const levelChanged = typeof cfg.dpiLevel === "number" && cfg.dpiLevel !== this._state.mouseConfig.dpiLevel;
         if (typeof cfg.dpiLevel === "number") this._state.mouseConfig.dpiLevel = cfg.dpiLevel;
         if (typeof cfg.dpiTotal === "number") this._state.mouseConfig.dpiTotal = cfg.dpiTotal;
-        if (Array.isArray(cfg.dpiList)) await this.setMouseDpiValues(cfg);
+        if (Array.isArray(cfg.dpiList) || levelChanged) await this.setMouseDpiValues(cfg);
         return this.result(true, true);
       }
 
@@ -973,7 +977,7 @@
         try {
           syncLogitechCards();
         } catch (_) {}
-      }, 120);
+      }, 250);
     });
     obs.observe(document.body, { childList: true, subtree: true });
   });

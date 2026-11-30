@@ -7,6 +7,48 @@
   const LEVIATHAN_ICON_HTML =
     '<img src="./assets/leviathan-icon.png" alt="Leviathan Client" width="24" height="24" style="border-radius:6px;flex-shrink:0;display:block;object-fit:contain;" />';
 
+  // Fast-circuit dead China/telemetry APIs on Web & Desktop so initial load never stalls or logs 401s
+  (function installFastNetworkShim() {
+    if (window.__lvNetShimmed) return;
+    window.__lvNetShimmed = true;
+    const BLOCK_HOSTS = /:\/\/(?:analysis\.atkgear\.com|api\.vxe\.com|api-hub(?:-dev)?\.vxe\.com|bbs\.atkgear\.com|m1\.openfpcdn\.io|hm\.baidu\.com|gips\d\.baidu\.com)\b/i;
+    const origFetch = window.fetch;
+    if (typeof origFetch === "function") {
+      window.fetch = function (input, init) {
+        const url = typeof input === "string" ? input : input?.url || "";
+        if (BLOCK_HOSTS.test(url)) {
+          return Promise.resolve(
+            new Response('{"code":0,"data":{}}', {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            })
+          );
+        }
+        return origFetch.call(this, input, init);
+      };
+    }
+    const origOpen = XMLHttpRequest.prototype.open;
+    const origSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+      this.__lvBlocked = typeof url === "string" && BLOCK_HOSTS.test(url);
+      if (this.__lvBlocked) return;
+      return origOpen.call(this, method, url, ...rest);
+    };
+    XMLHttpRequest.prototype.send = function (...args) {
+      if (this.__lvBlocked) {
+        Object.defineProperty(this, "readyState", { value: 4, configurable: true });
+        Object.defineProperty(this, "status", { value: 200, configurable: true });
+        Object.defineProperty(this, "responseText", { value: '{"code":0,"data":{}}', configurable: true });
+        setTimeout(() => {
+          this.onreadystatechange?.();
+          this.onload?.();
+        }, 0);
+        return;
+      }
+      return origSend.apply(this, args);
+    };
+  })();
+
   // Serialize concurrent WebHID writes per device so rapid clicking never wedges or crashes the HID pipe
   function installWebHidQueue() {
     if (window.__lvHidQueued || typeof HIDDevice === "undefined") return;
@@ -310,6 +352,18 @@
       ::-webkit-scrollbar-thumb {
         background: rgba(56, 189, 248, 0.32);
         border-radius: 999px;
+      }
+
+      /* Prevent clipped labels on segmented controls & long firmware buttons */
+      .el-segmented__group {
+        flex-wrap: wrap !important;
+      }
+      .el-segmented__item-label {
+        overflow: visible !important;
+        text-overflow: clip !important;
+      }
+      .el-button {
+        max-width: 100%;
       }
     `;
     (document.head || document.documentElement).appendChild(style);

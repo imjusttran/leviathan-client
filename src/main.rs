@@ -925,9 +925,8 @@ mod tests {
         assert!(ev_mime.starts_with("application/javascript"));
         assert!(std::str::from_utf8(&ev_js).unwrap().contains("EverglideController"));
 
-        let (wl_js, wl_mime) = arc.read_entry("/wlmouse.js").expect("read wlmouse.js");
-        assert!(wl_mime.starts_with("application/javascript"));
-        assert!(std::str::from_utf8(&wl_js).unwrap().contains("WlmouseController"));
+        assert!(arc.read_entry("/wlmouse.js").is_none());
+        assert!(arc.read_entry("/brands.js").is_none());
 
         let (shim, js_mime) = arc
             .read_entry("/static/ipcrenderer-util-Cgmiwaia.js")
@@ -988,14 +987,9 @@ mod tests {
         assert!(drivers::LOGITECH_NATIVE_JS.contains("PRO X 3 SUPERSTRIKE"));
         assert!(drivers::RAZER_NATIVE_JS.contains("0x1532"));
         assert!(drivers::RAZER_NATIVE_JS.contains("Razer Viper V3 Pro"));
-        assert!(drivers::BRANDS_NATIVE_JS.contains("0x3837"));
-        assert!(drivers::BRANDS_NATIVE_JS.contains("0x258a"));
-        assert!(drivers::BRANDS_NATIVE_JS.contains("0x373e"));
-        assert!(drivers::BRANDS_NATIVE_JS.contains("0x3710"));
-        assert!(drivers::BRANDS_NATIVE_JS.contains("0x33e4"));
-        assert!(drivers::BRANDS_NATIVE_JS.contains("0x361d"));
-        assert!(drivers::BRANDS_NATIVE_JS.contains("Ninjutso Sora V3"));
-        assert!(drivers::BRANDS_NATIVE_JS.contains("Ninjutso Sora V2"));
+        assert!(drivers::RAZER_NATIVE_JS.contains("0x007b"));
+        assert!(drivers::RAZER_NATIVE_JS.contains("Focus Pro 45K"));
+        assert!(drivers::LOGITECH_NATIVE_JS.contains("0xc548"));
         assert!(drivers::REBRAND_NATIVE_JS.contains("Leviathan Client"));
         assert!(js.contains("setShakeOptimization"));
         assert!(js.contains("setSystemMode"));
@@ -1005,12 +999,5 @@ mod tests {
         assert!(js.contains("EverglideController extends cse"));
         assert!(js.contains("setDeviceByDeviceHid"));
         assert!(!js.contains("#atk-ev-page"));
-
-        let wl = drivers::WLMOUSE_NATIVE_JS;
-        assert!(wl.contains("0x36a7"));
-        assert!(wl.contains("WlmouseController extends XV"));
-        assert!(wl.contains("BEAST X PRO"));
-        assert!(wl.contains("[Ar.FarDistance]: false"));
-        assert!(wl.contains("[Ar.BottomButton]: false"));
     }
 }

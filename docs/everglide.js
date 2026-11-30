@@ -613,17 +613,8 @@
       { id: "ae64-pro", label: "AE64 Pro",  model: EV_MODELS[1] },
       { id: "ae64-max", label: "AE64 Max",  model: EV_MODELS[2] },
       { id: "su66",     label: "SU66",      model: EV_MODELS[3] },
-      { id: "wlmouse",    label: "WLMOUSE",    isWlmouse: true },
-      { id: "logitech",   label: "Logitech",   isLogitech: true },
-      { id: "razer",      label: "Razer",      isRazer: true },
-      { id: "mchose",     label: "MCHOSE",     brandId: "mchose" },
-      { id: "aula",       label: "AULA",       brandId: "aula" },
-      { id: "lamzu",      label: "LAMZU",      brandId: "lamzu" },
-      { id: "pulsar",     label: "Pulsar",     brandId: "pulsar" },
-      { id: "gwolves",        label: "G-Wolves",       brandId: "gwolves" },
-      { id: "finalmouse",     label: "Finalmouse",     brandId: "finalmouse" },
-      { id: "finalmouse-slx", label: "Finalmouse SLX", brandId: "finalmouse", pid: 0x0300 },
-      { id: "ninjutso-sora",  label: "Sora V3",        brandId: "ninjutso" },
+      { id: "logitech", label: "Logitech",  isLogitech: true },
+      { id: "razer",    label: "Razer",     isRazer: true },
     ];
 
     for (const item of demoTargets) {

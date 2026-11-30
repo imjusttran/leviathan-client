@@ -175,12 +175,6 @@ impl AsarArchive {
                 "application/javascript; charset=utf-8",
             ));
         }
-        if clean == "wlmouse.js" {
-            return Some((
-                crate::drivers::WLMOUSE_NATIVE_JS.as_bytes().to_vec(),
-                "application/javascript; charset=utf-8",
-            ));
-        }
         if clean == "logitech.js" {
             return Some((
                 crate::drivers::LOGITECH_NATIVE_JS.as_bytes().to_vec(),
@@ -190,12 +184,6 @@ impl AsarArchive {
         if clean == "razer.js" {
             return Some((
                 crate::drivers::RAZER_NATIVE_JS.as_bytes().to_vec(),
-                "application/javascript; charset=utf-8",
-            ));
-        }
-        if clean == "brands.js" {
-            return Some((
-                crate::drivers::BRANDS_NATIVE_JS.as_bytes().to_vec(),
                 "application/javascript; charset=utf-8",
             ));
         }
@@ -345,7 +333,7 @@ pub fn patch_use_device_module(js: &[u8]) -> Vec<u8> {
     let expose = "window.__atkInternals={gm,pm,cse,XV,qo,No,Xo,Ar,pge,ERa,MW};";
     let mut out = s.replacen(
         "function fge(){gm.registerFilters(pge)}",
-        &format!("function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();if(window.__atkRegisterWlmouse)window.__atkRegisterWlmouse();if(window.__atkRegisterLogitech)window.__atkRegisterLogitech();if(window.__atkRegisterRazer)window.__atkRegisterRazer();if(window.__atkRegisterBrands)window.__atkRegisterBrands();gm.registerFilters(pge)}}"),
+        &format!("function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();if(window.__atkRegisterLogitech)window.__atkRegisterLogitech();if(window.__atkRegisterRazer)window.__atkRegisterRazer();gm.registerFilters(pge)}}"),
         1,
     );
     out = out.replacen(
@@ -355,12 +343,7 @@ pub fn patch_use_device_module(js: &[u8]) -> Vec<u8> {
     );
     out = out.replacen(
         "w(Mee,{id:\"performance-setting-sensor-rate\"",
-        "(window.__atkInternals?.gm?.getCurrentApi()?.__isWlmouse||window.__atkInternals?.gm?.getCurrentApi()?.__isLogitech||window.__atkInternals?.gm?.getCurrentApi()?.__isRazer||window.__atkInternals?.gm?.getCurrentApi()?.__isVendorMouse)?Ke(\"\",!0):w(Mee,{id:\"performance-setting-sensor-rate\"",
-        1,
-    );
-    out = out.replacen(
-        "return i(a)||o(a)?[...[Vr.PAW3950,Vr.PAW3950DM].includes(h.value.sensor)?[{label:\"0.7mm\",value:3}]:[],...e]:[...e]",
-        "return a?.__isWlmouse?(a._model?.[4]?.includes(.7)?[{label:\"0.7mm\",value:3},...e]:[...e]):i(a)||o(a)?[...[Vr.PAW3950,Vr.PAW3950DM].includes(h.value.sensor)?[{label:\"0.7mm\",value:3}]:[],...e]:[...e]",
+        "(window.__atkInternals?.gm?.getCurrentApi()?.__isLogitech||window.__atkInternals?.gm?.getCurrentApi()?.__isRazer)?Ke(\"\",!0):w(Mee,{id:\"performance-setting-sensor-rate\"",
         1,
     );
     out.push_str(&format!("\n;{expose}\n"));
@@ -482,7 +465,7 @@ pub fn patch_index_html(html: &[u8]) -> Vec<u8> {
         if let Some(pos) = out.find("<head>") {
             out.insert_str(
                 pos + "<head>".len(),
-                "\n  <meta name=\"referrer\" content=\"no-referrer\" />\n  <link rel=\"icon\" type=\"image/png\" href=\"./assets/leviathan-icon.png\" />\n  <script src=\"./rebrand.js\"></script>\n  <script src=\"./everglide.js\"></script>\n  <script src=\"./wlmouse.js\"></script>\n  <script src=\"./logitech.js\"></script>\n  <script src=\"./razer.js\"></script>\n  <script src=\"./brands.js\"></script>",
+                "\n  <meta name=\"referrer\" content=\"no-referrer\" />\n  <link rel=\"icon\" type=\"image/png\" href=\"./assets/leviathan-icon.png\" />\n  <script src=\"./rebrand.js\"></script>\n  <script src=\"./everglide.js\"></script>\n  <script src=\"./logitech.js\"></script>\n  <script src=\"./razer.js\"></script>",
             );
         }
     }
