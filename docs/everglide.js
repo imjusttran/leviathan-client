@@ -70,7 +70,32 @@
     { pid: 0x300c, name: "Everglide AE64",     layout: "ae64", row: 5, col: 15 },
   ];
 
-  // Physical rows from NovaSeele/ae64-driver (AE64: 64 keys) and EVERGLIDE_HTML.html (SU66: 66 keys)
+  // Demo-only presets for Everglide series (real hardware connects via 0x1ca6/0xffb0 + productName + 03 05 layout discovery)
+  const EV_DEMO_MODELS = [
+    { pid: 0x30f1, id: "ae61",     label: "AE61",     name: "Everglide AE61",     layout: "ae61", row: 5, col: 15 },
+    { pid: 0x30f2, id: "ae61-pro", label: "AE61 Pro", name: "Everglide AE61 Pro", layout: "ae61", row: 5, col: 15 },
+    { pid: 0x300b, id: "ae64",     label: "AE64",     name: "Everglide AE64",     layout: "ae64", row: 5, col: 15 },
+    { pid: 0x300a, id: "ae64-pro", label: "AE64 Pro", name: "Everglide AE64 Pro", layout: "ae64", row: 5, col: 15 },
+    { pid: 0x300d, id: "ae64-max", label: "AE64 Max", name: "Everglide AE64 Max", layout: "ae64", row: 5, col: 15 },
+    { pid: 0x30f8, id: "ae68",     label: "AE68",     name: "Everglide AE68",     layout: "ae68", row: 5, col: 15 },
+    { pid: 0x30f9, id: "ae68-pro", label: "AE68 Pro", name: "Everglide AE68 Pro", layout: "ae68", row: 5, col: 15 },
+    { pid: 0x3009, id: "su66",     label: "SU66",     name: "Everglide SU66",     layout: "su66", row: 5, col: 15 },
+    { pid: 0x30fa, id: "su66-max", label: "SU66 Max", name: "Everglide SU66 Max", layout: "su66", row: 5, col: 15 },
+  ];
+
+  // Physical rows verified from:
+  // - AE61 (61 keys, standard 60% ANSI)
+  // - NovaSeele/ae64-driver (AE64: 64 keys)
+  // - inferno0230/everglide-ae68-pro-driver (AE68 Pro: 68 keys, 15/15/14/14/10)
+  // - EVERGLIDE_HTML.html (SU66: 66 keys, split spacebar 1.5+2.75+1.5)
+  const AE61_SPEC = [
+    [["Esc",1,0],["!1",1,1],["@2",1,2],["#3",1,3],["$4",1,4],["%5",1,5],["^6",1,6],["&7",1,7],["*8",1,8],["(9",1,9],[")0",1,10],["-_",1,11],["+=",1,12],["Back Space",2,13]],
+    [["Tab",1.5,0],["Q",1,1],["W",1,2],["E",1,3],["R",1,4],["T",1,5],["Y",1,6],["U",1,7],["I",1,8],["O",1,9],["P",1,10],["{[",1,11],["}]",1,12],["|\\",1.5,13]],
+    [["Caps Lock",1.75,0],["A",1,1],["S",1,2],["D",1,3],["F",1,4],["G",1,5],["H",1,6],["J",1,7],["K",1,8],["L",1,9],[":;",1,10],["\"'",1,11],["Enter",2.25,13]],
+    [["Left Shift",2.25,0],["Z",1,2],["X",1,3],["C",1,4],["V",1,5],["B",1,6],["N",1,7],["M",1,8],["<,",1,9],[">.",1,10],["?/",1,11],["Right Shift",2.75,12]],
+    [["Left\nCtrl",1.25,0],["Left\nWin",1.25,1],["Left\nAlt",1.25,2],["Space",6.25,6],["Right\nAlt",1.25,9],["Win Fn",1.25,10],["Menu",1.25,11],["Right\nCtrl",1.25,12]],
+  ];
+
   const AE64_SPEC = [
     [["Esc",1,0],["!1",1,1],["@2",1,2],["#3",1,3],["$4",1,4],["%5",1,5],["^6",1,6],["&7",1,7],["*8",1,8],["(9",1,9],[")0",1,10],["-_",1,11],["+=",1,12],["Back Space",2,13]],
     [["Tab",1.5,0],["Q",1,1],["W",1,2],["E",1,3],["R",1,4],["T",1,5],["Y",1,6],["U",1,7],["I",1,8],["O",1,9],["P",1,10],["{[",1,11],["}]",1,12],["|\\",1.5,13]],
@@ -79,13 +104,35 @@
     [["Left\nCtrl",1.25,0],["Left\nWin",1.25,1],["Left\nAlt",1.25,2],["Space",6.25,6],["Right\nAlt",1,9],["Win Fn",1,10],["←",1,12],["↓",1,13],["→",1,14]],
   ];
 
+  const AE68_SPEC = [
+    [["Esc",1,0],["!1",1,1],["@2",1,2],["#3",1,3],["$4",1,4],["%5",1,5],["^6",1,6],["&7",1,7],["*8",1,8],["(9",1,9],[")0",1,10],["-_",1,11],["+=",1,12],["Back Space",2,13],["~`",1,14]],
+    [["Tab",1.5,0],["Q",1,1],["W",1,2],["E",1,3],["R",1,4],["T",1,5],["Y",1,6],["U",1,7],["I",1,8],["O",1,9],["P",1,10],["{[",1,11],["}]",1,12],["|\\",1.5,13],["Delete",1,14]],
+    [["Caps Lock",1.75,0],["A",1,1],["S",1,2],["D",1,3],["F",1,4],["G",1,5],["H",1,6],["J",1,7],["K",1,8],["L",1,9],[":;",1,10],["\"'",1,11],["Enter",2.25,13],["PgUp",1,14]],
+    [["Left Shift",2.25,0],["Z",1,2],["X",1,3],["C",1,4],["V",1,5],["B",1,6],["N",1,7],["M",1,8],["<,",1,9],[">.",1,10],["?/",1,11],["Right Shift",1.75,12],["↑",1,13],["PgDn",1,14]],
+    [["Left\nCtrl",1.25,0],["Left\nWin",1.25,1],["Left\nAlt",1.25,2],["Space",6.25,6],["Right\nAlt",1,9],["Win Fn",1,10],["Right\nCtrl",1,11],["←",1,12],["↓",1,13],["→",1,14]],
+  ];
+
   const SU66_SPEC = [
     ...AE64_SPEC.slice(0, 4),
     [["Left\nCtrl",1.25,0],["Left\nWin",1,1],["Left\nAlt",1.5,2],["Space",1.5,4,0.5],["Space",2.75,6],["Space",1.5,8],["Right\nAlt",1,9],["Win Fn",1,10],["←",1,12],["↓",1,13],["→",1,14]],
   ];
 
+  function inferLayoutKind(name, pid) {
+    const hay = String(name || "").toLowerCase();
+    if (hay.includes("ae61")) return "ae61";
+    if (hay.includes("ae68")) return "ae68";
+    if (hay.includes("su66")) return "su66";
+    if (hay.includes("ae64")) return "ae64";
+    const found = EV_DEMO_MODELS.find((m) => m.pid === pid) || EV_MODELS.find((m) => m.pid === pid);
+    return found ? found.layout : "ae64";
+  }
+
   function buildEverglideKeyActions(rs6Summary, layoutKind) {
-    const spec = layoutKind === "su66" ? SU66_SPEC : AE64_SPEC;
+    const spec =
+      layoutKind === "ae61" ? AE61_SPEC
+      : layoutKind === "ae68" ? AE68_SPEC
+      : layoutKind === "su66" ? SU66_SPEC
+      : AE64_SPEC;
     const baseLayers = rs6Summary?.keyActions || [];
     const lookupByLabel = new Map();
     const layer0 = baseLayers[0] || [];
@@ -206,21 +253,23 @@
         const key = `__demo_kb_summary_${this.device.productId}`;
         let summary = null;
         try {
-          const r = await fetch("/demo/rs6.json");
+          const r = await fetch("./demo/rs6.json");
           if (r.ok) summary = await r.json();
         } catch (_) {}
 
         if (summary && summary.deviceConfig) {
           const pid = this.device?.productId ?? 0x300a;
-          const model = EV_MODELS.find((m) => m.pid === pid) || EV_MODELS[0];
-          summary.keyActions = buildEverglideKeyActions(summary, model.layout);
+          const model = EV_DEMO_MODELS.find((m) => m.pid === pid) || EV_MODELS.find((m) => m.pid === pid) || EV_MODELS[0];
+          const devName = this._custom?.name || this.device?.productName || model.name;
+          const layoutKind = inferLayoutKind(devName, pid);
+          summary.keyActions = buildEverglideKeyActions(summary, layoutKind);
           this._validPos.clear();
           for (const row of summary.keyActions[0] || []) {
             for (const cell of row) {
               if (cell?.position) this._validPos.add(`${cell.position[0]},${cell.position[1]}`);
             }
           }
-          summary.deviceConfig.device_name = this._custom?.name || model.name;
+          summary.deviceConfig.device_name = devName;
           summary.deviceConfig.version = this._isReal ? "1.3.50" : "Demo 1.3.50";
           summary.deviceConfig.connectType = Xo.wired1K;
           summary.deviceConfig.travelInfo = {
@@ -570,11 +619,33 @@
 
     const EverglideController = buildEverglideControllerClass(I);
     const { qo, No, Xo, MW } = I;
-    const evFilters = EV_MODELS.map((m) => makeEverglideFilter(I, m, false).filters[0]);
+    const evFilters = [
+      ...EV_MODELS.map((m) => makeEverglideFilter(I, m, false).filters[0]),
+      {
+        vendorId: VID,
+        usagePage: 0xffb0,
+        usage: 1,
+        custom: {
+          name: "Everglide Magnetic Keyboard",
+          title: "Everglide Magnetic Keyboard",
+          productName: "Everglide Magnetic Keyboard",
+          firmwareMark: "rs6",
+          row: 5,
+          col: 15,
+          layer: 4,
+          connectType: Xo.wired1K,
+          profilesCount: 4,
+          skin: [MW(qo.KEYBOARD)],
+          travelInfo: { travelMin: 0.1, travelMax: 3.8, travelStep: 0.05, rtMin: 0.02, rtMax: 2.0, rtStep: 0.02 },
+          deviceFeatures: {},
+          isDemo: false,
+        },
+      },
+    ];
     const evGroup = { controller: EverglideController, meta: { deviceType: qo.KEYBOARD, solutionProvider: No.COMPX }, filters: evFilters };
     I.pge.push(evGroup);
 
-    // Wildcard fallback in gm.getFilter so ANY Everglide VID 0x1CA6 board works even with new PIDs
+    // Wildcard fallback in gm.getFilter so ANY Everglide VID 0x1CA6 board (AE61/AE64/AE68/SU66) works even with new PIDs
     const origGetFilter = I.gm.getFilter.bind(I.gm);
     I.gm.getFilter = (dev) => {
       const hit = origGetFilter(dev);
@@ -587,7 +658,7 @@
     };
   };
 
-  // Compact multi-device Demo drawer: AE64, AE64 Pro, AE64 Max, SU66, WLMOUSE
+  // Compact multi-device Demo drawer: Everglide AE61, AE64, AE68, SU66 series
   window.addEventListener("load", () => {
     if (document.getElementById("atk-demo-dock")) return;
     const dock = document.createElement("div");
@@ -608,14 +679,7 @@
     });
 
     const activeEndpoints = new Map();
-    const demoTargets = [
-      { id: "ae64",     label: "AE64",      model: EV_MODELS[0] },
-      { id: "ae64-pro", label: "AE64 Pro",  model: EV_MODELS[1] },
-      { id: "ae64-max", label: "AE64 Max",  model: EV_MODELS[2] },
-      { id: "su66",     label: "SU66",      model: EV_MODELS[3] },
-      { id: "logitech", label: "Logitech",  isLogitech: true },
-      { id: "razer",    label: "Razer",     isRazer: true },
-    ];
+    const demoTargets = EV_DEMO_MODELS.map((m) => ({ id: m.id, label: m.label, model: m }));
 
     for (const item of demoTargets) {
       const b = document.createElement("button");
@@ -626,30 +690,6 @@
       b.addEventListener("click", async () => {
         const I = window.__atkInternals;
         if (!I) return;
-        if (item.isWlmouse) {
-          const on = window.__atkToggleWlmouseDemo ? await window.__atkToggleWlmouseDemo() : false;
-          b.style.borderColor = on ? "#ff4d24" : "rgba(255,255,255,0.14)";
-          b.style.color = on ? "#ff7a59" : "#e5e5e5";
-          return;
-        }
-        if (item.isLogitech) {
-          const on = window.__atkToggleLogitechDemo ? await window.__atkToggleLogitechDemo() : false;
-          b.style.borderColor = on ? "#38bdf8" : "rgba(255,255,255,0.14)";
-          b.style.color = on ? "#7dd3fc" : "#e5e5e5";
-          return;
-        }
-        if (item.isRazer) {
-          const on = window.__atkToggleRazerDemo ? await window.__atkToggleRazerDemo() : false;
-          b.style.borderColor = on ? "#22c55e" : "rgba(255,255,255,0.14)";
-          b.style.color = on ? "#4ade80" : "#e5e5e5";
-          return;
-        }
-        if (item.brandId) {
-          const on = window.__atkToggleBrandDemo ? await window.__atkToggleBrandDemo(item.brandId, item.pid || null) : false;
-          b.style.borderColor = on ? "#a855f7" : "rgba(255,255,255,0.14)";
-          b.style.color = on ? "#d8b4fe" : "#e5e5e5";
-          return;
-        }
         const store = I.ERa();
         const existing = activeEndpoints.get(item.id);
         if (existing) {

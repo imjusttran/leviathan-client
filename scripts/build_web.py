@@ -123,8 +123,6 @@ def patch_index_html(html: str) -> str:
         '\n  <link rel="icon" type="image/png" href="./assets/leviathan-icon.png" />'
         '\n  <script src="./rebrand.js"></script>'
         '\n  <script src="./everglide.js"></script>'
-        '\n  <script src="./logitech.js"></script>'
-        '\n  <script src="./razer.js"></script>'
     )
     if 'src="./rebrand.js"' not in html:
         html = html.replace("<head>", "<head>" + inject, 1)
@@ -134,17 +132,12 @@ def patch_use_device(js: str) -> str:
     expose = "window.__atkInternals={gm,pm,cse,XV,qo,No,Xo,Ar,pge,ERa,MW};"
     js = js.replace(
         "function fge(){gm.registerFilters(pge)}",
-        f"function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();if(window.__atkRegisterLogitech)window.__atkRegisterLogitech();if(window.__atkRegisterRazer)window.__atkRegisterRazer();gm.registerFilters(pge)}}",
+        f"function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();gm.registerFilters(pge)}}",
         1,
     )
     js = js.replace(
         "if(X()){d(0);",
         "if(x&&x.__isEverglide){const{data:e}=await x.getDeviceData(void 0,d);return r.setDeviceData(e),d(100),xM.close(),H.value=z.value?.[0]?.menus?.[0]?.component,void(Q.value=!0)}if(X()){d(0);",
-        1,
-    )
-    js = js.replace(
-        'w(Mee,{id:"performance-setting-sensor-rate"',
-        '(window.__atkInternals?.gm?.getCurrentApi()?.__isLogitech||window.__atkInternals?.gm?.getCurrentApi()?.__isRazer)?Ke("",!0):w(Mee,{id:"performance-setting-sensor-rate"',
         1,
     )
     return js + f"\n;{expose}\n"
@@ -196,7 +189,7 @@ def main():
             count += 1
 
     # Copy native JS drivers & rebrand script
-    for js_name in ("rebrand.js", "everglide.js", "logitech.js", "razer.js"):
+    for js_name in ("rebrand.js", "everglide.js"):
         shutil.copy2(os.path.join(SRC_DIR, js_name), os.path.join(DOCS, js_name))
 
     # Copy Leviathan icons (and replace icons/icon.ico + desktop-logo.png + favicon.ico)

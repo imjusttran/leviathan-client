@@ -927,6 +927,8 @@ mod tests {
 
         assert!(arc.read_entry("/wlmouse.js").is_none());
         assert!(arc.read_entry("/brands.js").is_none());
+        assert!(arc.read_entry("/logitech.js").is_none());
+        assert!(arc.read_entry("/razer.js").is_none());
 
         let (shim, js_mime) = arc
             .read_entry("/static/ipcrenderer-util-Cgmiwaia.js")
@@ -973,23 +975,17 @@ mod tests {
     }
 
     #[test]
-    fn test_everglide_and_wlmouse_driver_modules() {
+    fn test_everglide_driver_modules() {
         let js = drivers::EVERGLIDE_NATIVE_JS;
         assert!(js.contains("0x1ca6"));
+        assert!(js.contains("AE61_SPEC"));
         assert!(js.contains("AE64_SPEC"));
+        assert!(js.contains("AE68_SPEC"));
         assert!(js.contains("SU66_SPEC"));
         assert!(js.contains("_hidQueue"));
         assert!(js.contains("_resolveListPos"));
         assert!(js.contains("_hwPerfCache"));
         assert!(js.contains("_supportsIntervalRt"));
-        assert!(drivers::LOGITECH_NATIVE_JS.contains("0x046d"));
-        assert!(drivers::LOGITECH_NATIVE_JS.contains("0x1b0c"));
-        assert!(drivers::LOGITECH_NATIVE_JS.contains("PRO X 3 SUPERSTRIKE"));
-        assert!(drivers::RAZER_NATIVE_JS.contains("0x1532"));
-        assert!(drivers::RAZER_NATIVE_JS.contains("Razer Viper V3 Pro"));
-        assert!(drivers::RAZER_NATIVE_JS.contains("0x007b"));
-        assert!(drivers::RAZER_NATIVE_JS.contains("Focus Pro 45K"));
-        assert!(drivers::LOGITECH_NATIVE_JS.contains("0xc548"));
         assert!(drivers::REBRAND_NATIVE_JS.contains("Leviathan Client"));
         assert!(js.contains("setShakeOptimization"));
         assert!(js.contains("setSystemMode"));
