@@ -1,11 +1,11 @@
-// Leviathan Client UI Remake — Clean Universal Peripheral Hub Branding,
-// Zero-Lag DOM/GPU Optimization, Safe WebHID Write Queue, and Smooth Animations.
+// Leviathan Client — Monochrome Editorial / Noir & Ivory Artistic UI
+// Zero-Lag DOM/GPU Optimization, Safe WebHID Write Queue, Auto-Update Cache Bust, and Ink-Wipe Transitions.
 (function () {
   if (typeof window === "undefined") return;
 
   const BRAND_NAME = "Leviathan Client";
   const LEVIATHAN_ICON_HTML =
-    '<img src="./assets/leviathan-icon.png" alt="Leviathan Client" width="24" height="24" style="border-radius:6px;flex-shrink:0;display:block;object-fit:contain;" />';
+    '<img src="./assets/leviathan-icon.png" alt="Leviathan Client" width="22" height="22" style="border-radius:3px;flex-shrink:0;display:block;object-fit:contain;filter:grayscale(1) contrast(1.15);" />';
 
   // Fast-circuit dead China/telemetry APIs on Web & Desktop so initial load never stalls or logs 401s
   (function installFastNetworkShim() {
@@ -49,6 +49,26 @@
     };
   })();
 
+  // Auto-refresh Web build when GitHub Pages deploys a newer version (no Ctrl+F5 needed)
+  (function checkWebUpdate() {
+    if (typeof window.__LV_BUILD_VER !== "string" || !location.protocol.startsWith("http")) return;
+    const isLocal = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+    if (isLocal) return;
+    const guardKey = "lv_reloaded_for";
+    fetch(`./version.json?_=${Date.now()}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (!info || !info.v || info.v === window.__LV_BUILD_VER) return;
+        if (sessionStorage.getItem(guardKey) === info.v) return;
+        sessionStorage.setItem(guardKey, info.v);
+        if ("caches" in window) {
+          caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
+        }
+        location.reload();
+      })
+      .catch(() => {});
+  })();
+
   // Serialize concurrent WebHID writes per device so rapid clicking never wedges or crashes the HID pipe
   function installWebHidQueue() {
     if (window.__lvHidQueued || typeof HIDDevice === "undefined") return;
@@ -82,82 +102,111 @@
     const style = document.createElement("style");
     style.id = "leviathan-rebrand-style";
     style.textContent = `
-      :root, html.dark, html:not(.dark) {
-        --el-color-primary: #0ea5e9 !important;
-        --el-color-primary-light-3: #38bdf8 !important;
-        --el-color-primary-light-5: #7dd3fc !important;
-        --el-color-primary-dark-2: #0284c7 !important;
-        --color-primary: #0ea5e9 !important;
-        --lv-accent-grad: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%);
-        --lv-accent-glow: 0 4px 16px rgba(14, 165, 233, 0.32);
-        --lv-glass-border: rgba(255, 255, 255, 0.12);
+      /* === LEVIATHAN MONOCHROME NOIR & IVORY DESIGN SYSTEM === */
+      :root, html.dark {
+        --el-color-primary: #fafafa !important;
+        --el-color-primary-light-3: #d4d4d8 !important;
+        --el-color-primary-light-5: #a1a1aa !important;
+        --el-color-primary-dark-2: #ffffff !important;
+        --color-primary: #fafafa !important;
+        --lv-ink: #fafafa;
+        --lv-paper: #09090b;
+        --lv-surface: #111114;
+        --lv-surface-elevated: #18181c;
+        --lv-hairline: rgba(255, 255, 255, 0.16);
+        --lv-hairline-strong: rgba(255, 255, 255, 0.42);
+        --lv-muted: rgba(255, 255, 255, 0.56);
+        --lv-inv-bg: #fafafa;
+        --lv-inv-fg: #09090b;
+        --lv-grid-line: rgba(255, 255, 255, 0.032);
+      }
+      html:not(.dark) {
+        --el-color-primary: #111113 !important;
+        --el-color-primary-light-3: #3f3f46 !important;
+        --el-color-primary-light-5: #71717a !important;
+        --el-color-primary-dark-2: #000000 !important;
+        --color-primary: #111113 !important;
+        --lv-ink: #111113;
+        --lv-paper: #f6f5f1;
+        --lv-surface: #ffffff;
+        --lv-surface-elevated: #efede8;
+        --lv-hairline: rgba(17, 17, 19, 0.16);
+        --lv-hairline-strong: rgba(17, 17, 19, 0.48);
+        --lv-muted: rgba(17, 17, 19, 0.58);
+        --lv-inv-bg: #111113;
+        --lv-inv-fg: #f6f5f1;
+        --lv-grid-line: rgba(17, 17, 19, 0.038);
       }
 
-      /* Keyframe Animations */
-      @keyframes lvViewEnter {
-        0%   { opacity: 0; transform: translateY(10px); }
-        100% { opacity: 1; transform: translateY(0); }
+      /* Architectural Drafting Grid Backdrop */
+      body {
+        background-color: var(--lv-paper) !important;
+        background-image:
+          linear-gradient(to right, var(--lv-grid-line) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--lv-grid-line) 1px, transparent 1px) !important;
+        background-size: 40px 40px !important;
+        color: var(--lv-ink) !important;
+        letter-spacing: -0.005em;
       }
-      @keyframes lvDeviceHeroIn {
-        0%   { opacity: 0; transform: scale(0.94) translateY(6px); }
-        100% { opacity: 1; transform: scale(1) translateY(0); }
+
+      /* Artistic Non-AI Keyframes: Editorial Ink-Wipe Curtain & Hairline Trace */
+      @keyframes lvInkCurtain {
+        0%   { opacity: 0; clip-path: inset(0 0 8% 0); transform: translateY(14px); }
+        100% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
       }
-      @keyframes lvCardPulse {
-        0%   { border-color: rgba(56, 189, 248, 0.85); box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.25); }
-        100% { border-color: var(--lv-glass-border); box-shadow: 0 8px 28px rgba(2, 6, 23, 0.2); }
+      @keyframes lvHeroReveal {
+        0%   { opacity: 0; clip-path: inset(0 12% 0 12%); transform: translateY(8px); }
+        100% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
       }
-      @keyframes lvDevicePulse {
-        0%   { transform: scale(1); }
-        45%  { transform: scale(1.025); }
-        100% { transform: scale(1); }
+      @keyframes lvInkFlash {
+        0%   { border-color: var(--lv-ink); }
+        100% { border-color: var(--lv-hairline); }
       }
       .omni-view-enter {
-        animation: lvViewEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+        animation: lvInkCurtain 0.36s cubic-bezier(0.16, 1, 0.3, 1) both !important;
       }
       .omni-hero-enter {
-        animation: lvDeviceHeroIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+        animation: lvHeroReveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) both !important;
       }
       .omni-card-pulse {
-        animation: lvCardPulse 0.42s ease-out !important;
-      }
-      .omni-device-pulse {
-        animation: lvDevicePulse 0.36s ease-out !important;
+        animation: lvInkFlash 0.5s cubic-bezier(0.16, 1, 0.3, 1) !important;
       }
 
-      /* Floating Micro-Toast */
+      /* Gallery Plaque Toast (sharp monochrome, zero pill glow) */
       #lv-toast {
         position: fixed;
-        top: 64px;
+        top: 62px;
         left: 50%;
-        transform: translateX(-50%) translateY(-10px) scale(0.96);
+        transform: translateX(-50%) translateY(-8px);
         opacity: 0;
         pointer-events: none;
         z-index: 99999;
         display: inline-flex;
         align-items: center;
-        gap: 8px;
-        padding: 7px 14px;
-        border-radius: 999px;
-        background: rgba(15, 23, 42, 0.92);
-        border: 1px solid rgba(56, 189, 248, 0.45);
-        box-shadow: 0 8px 24px rgba(2, 6, 23, 0.36);
-        color: #f8fafc;
-        font-size: 12.5px;
-        font-weight: 600;
-        transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        gap: 9px;
+        padding: 7px 16px;
+        border-radius: 2px;
+        background: var(--lv-inv-bg);
+        color: var(--lv-inv-fg);
+        border: 1px solid var(--lv-ink);
+        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.28);
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
       }
       #lv-toast.show {
         opacity: 1;
-        transform: translateX(-50%) translateY(0) scale(1);
+        transform: translateX(-50%) translateY(0);
       }
       #lv-toast .lv-toast-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #38bdf8;
+        width: 6px;
+        height: 6px;
+        background: currentColor;
       }
 
-      /* Hide ATK-only header, promo banners, and Close Recommend cards (including outer blurred wrapper) */
+      /* Hide ATK-only header, promo banners, and Close Recommend cards */
       #layout-header-user,
       button.message-trigger,
       #hub-message-center,
@@ -176,119 +225,124 @@
         display: none !important;
       }
 
-      /* Leviathan Client Logo Badge (monochrome border) */
+      /* Editorial Masthead Badge (strictly monochrome ink & hairline) */
       .omni-brand-badge {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 9px;
         font-weight: 800;
-        font-size: 13.5px;
-        letter-spacing: 0.9px;
-        padding: 4px 11px 4px 5px;
-        border-radius: 10px;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.16);
+        font-size: 12.5px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        padding: 4px 12px 4px 6px;
+        border-radius: 2px;
+        background: transparent;
+        border: 1px solid var(--lv-hairline-strong);
+        color: var(--lv-ink);
         user-select: none;
         line-height: 1;
       }
-      html:not(.dark) .omni-brand-badge {
-        border-color: rgba(15, 23, 42, 0.14);
-        background: rgba(15, 23, 42, 0.04);
-      }
-      .omni-brand-badge .omni-word-1 {
-        color: inherit;
-      }
       .omni-brand-badge .omni-word-2 {
-        color: #38bdf8;
-        font-weight: 800;
+        opacity: 0.55;
+        font-weight: 600;
       }
 
-      /* Quick-Connect WebHID Header Pill */
+      /* Quick-Connect WebHID Architectural Button */
       #lv-quick-connect {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 7px;
         margin-left: 10px;
-        padding: 5px 12px;
-        border-radius: 999px;
-        border: 1px solid rgba(14, 165, 233, 0.48);
-        background: rgba(14, 165, 233, 0.14);
-        color: #0369a1;
-        font-size: 12px;
+        padding: 5px 13px;
+        border-radius: 2px;
+        border: 1px solid var(--lv-ink);
+        background: var(--lv-inv-bg);
+        color: var(--lv-inv-fg);
+        font-size: 11px;
         font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
         cursor: pointer;
-        transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+        transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease, box-shadow 0.18s ease;
         white-space: nowrap;
       }
-      html.dark #lv-quick-connect {
-        color: #e0f2fe;
-        background: rgba(14, 165, 233, 0.2);
-      }
       #lv-quick-connect:hover {
-        background: rgba(14, 165, 233, 0.28);
-        border-color: rgba(56, 189, 248, 0.8);
-        transform: translateY(-1px);
+        transform: translate(-1px, -1px);
+        box-shadow: 3px 3px 0 var(--lv-hairline-strong);
       }
       #lv-quick-connect:active {
-        transform: scale(0.97);
+        transform: translate(0, 0);
+        box-shadow: none;
       }
       #lv-quick-connect .lv-qc-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: #38bdf8;
+        width: 5px;
+        height: 5px;
+        background: currentColor;
       }
 
-      /* Frosted Header & Sidebar (lightweight GPU blur only on chrome) */
+      /* Top Header & Left Architectural Rail */
       header,
       [class*="layout-header"] {
-        backdrop-filter: blur(14px) !important;
-        -webkit-backdrop-filter: blur(14px) !important;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+        background: var(--lv-surface) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border-bottom: 1px solid var(--lv-hairline) !important;
       }
 
       aside,
       [class*="aside"],
       [class*="left-menu"],
       [class*="sidebar"] {
-        border-radius: 16px !important;
-        border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
-        backdrop-filter: blur(14px) !important;
-        -webkit-backdrop-filter: blur(14px) !important;
+        background: var(--lv-surface) !important;
+        border-radius: 0 !important;
+        border-right: 1px solid var(--lv-hairline) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
       }
 
-      /* Interactive Home Device Card Hover & Press */
+      /* Gallery Device Cards with Architectural Corner Registration */
       [class*="card-cover"],
       [class*="device-card"] {
-        border-radius: 16px !important;
-        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease !important;
+        position: relative;
+        background: var(--lv-surface) !important;
+        border-radius: 2px !important;
+        border: 1px solid var(--lv-hairline) !important;
+        box-shadow: none !important;
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
       }
       [class*="card-cover"]:hover,
       [class*="device-card"]:hover {
-        transform: translateY(-3px) !important;
-        box-shadow: 0 12px 28px rgba(14, 165, 233, 0.2) !important;
-        border-color: rgba(56, 189, 248, 0.4) !important;
+        transform: translate(-2px, -3px) !important;
+        border-color: var(--lv-ink) !important;
+        box-shadow: 5px 5px 0 var(--lv-hairline-strong) !important;
       }
       [class*="card-cover"]:active,
       [class*="device-card"]:active {
-        transform: scale(0.985) !important;
+        transform: translate(0, 0) !important;
+        box-shadow: none !important;
       }
 
-      /* Active sidebar item & tabs */
+      /* Sidebar Navigation Items */
       [class*="menu-item"],
       .el-menu-item {
-        border-radius: 10px !important;
-        transition: background-color 0.16s ease, border-color 0.16s ease !important;
+        border-radius: 2px !important;
+        border-left: 2px solid transparent !important;
+        transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      }
+      [class*="menu-item"]:hover,
+      .el-menu-item:hover {
+        transform: translateX(2px);
       }
       [class*="menu-item"].active,
       [class*="menu-item"].is-active,
       [class*="nav-item"].active,
       .el-menu-item.is-active {
-        background: linear-gradient(90deg, rgba(14, 165, 233, 0.22) 0%, rgba(14, 165, 233, 0.05) 100%) !important;
-        border-left: 3px solid #38bdf8 !important;
+        background: var(--lv-surface-elevated) !important;
+        border-left: 2px solid var(--lv-ink) !important;
+        color: var(--lv-ink) !important;
       }
 
-      /* Active Polling Rate / Segmented / Radio / Primary Buttons */
+      /* Monochrome Inverted Active States (Polling Rate, Segmented, Radio, Switches, Primary Buttons) */
       .el-segmented__item-selected,
       #performance-setting-polling-rate .el-segmented__item-selected,
       .el-radio-button__original-radio:checked + .el-radio-button__inner,
@@ -297,44 +351,87 @@
       #performance-setting-polling-rate .is-active,
       .el-button--primary,
       .el-switch.is-checked .el-switch__core {
-        background: var(--lv-accent-grad) !important;
-        border-color: rgba(56, 189, 248, 0.6) !important;
-        box-shadow: var(--lv-accent-glow) !important;
-        color: #ffffff !important;
-        transition: background-color 0.18s ease, box-shadow 0.18s ease !important;
+        background: var(--lv-inv-bg) !important;
+        border-color: var(--lv-ink) !important;
+        box-shadow: none !important;
+        color: var(--lv-inv-fg) !important;
+        border-radius: 2px !important;
+        transition: background-color 0.18s ease, color 0.18s ease !important;
       }
-      .el-segmented__item.is-selected {
-        color: #ffffff !important;
+      .el-segmented__item.is-selected,
+      .el-segmented__item.is-selected .el-segmented__item-label {
+        color: var(--lv-inv-fg) !important;
+        font-weight: 700 !important;
+      }
+      .el-switch.is-checked .el-switch__core .el-switch__action {
+        background: var(--lv-inv-fg) !important;
       }
 
+      /* Ultra-thin Ink Slider */
+      .el-slider__runway {
+        height: 2px !important;
+        background: var(--lv-hairline) !important;
+      }
       .el-slider__bar {
-        background: var(--lv-accent-grad) !important;
+        height: 2px !important;
+        background: var(--lv-ink) !important;
       }
       .el-slider__button {
-        border-color: #38bdf8 !important;
-        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25) !important;
+        width: 12px !important;
+        height: 12px !important;
+        border-radius: 2px !important;
+        border: 2px solid var(--lv-ink) !important;
+        background: var(--lv-paper) !important;
+        box-shadow: none !important;
       }
 
-      /* Refined Cards (zero heavy per-card backdrop blur for smooth 60fps clicks) */
+      /* Ink-Framed Specification Cards */
       .atk-card,
       #performance-setting-polling-rate,
       [id^="params-setting-"],
       [id^="performance-setting-"] {
-        border-radius: 16px !important;
-        border: 1px solid var(--lv-glass-border) !important;
-        box-shadow: 0 8px 28px rgba(2, 6, 23, 0.2) !important;
-        transition: border-color 0.18s ease !important;
+        background: var(--lv-surface) !important;
+        border-radius: 2px !important;
+        border: 1px solid var(--lv-hairline) !important;
+        box-shadow: none !important;
+        transition: border-color 0.2s ease !important;
       }
       .atk-card:hover,
       #performance-setting-polling-rate:hover {
-        border-color: rgba(56, 189, 248, 0.28) !important;
+        border-color: var(--lv-hairline-strong) !important;
+      }
+
+      /* Keyboard Keycaps Monochrome Architectural Polish */
+      [class*="key-item"],
+      [class*="keycap"] {
+        border-radius: 3px !important;
+        transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease !important;
+      }
+
+      /* Demo Dock Monochrome Gallery Trigger */
+      #atk-ev-demo-btn {
+        background: var(--lv-inv-bg) !important;
+        border: 1px solid var(--lv-ink) !important;
+        border-radius: 2px !important;
+        color: var(--lv-inv-fg) !important;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        box-shadow: 3px 3px 0 var(--lv-hairline-strong) !important;
+      }
+      #atk-demo-menu {
+        background: var(--lv-surface) !important;
+        border: 1px solid var(--lv-hairline-strong) !important;
+        border-radius: 2px !important;
+        box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35) !important;
       }
 
       #layout-header-theme-set,
       #layout-header-theme-change,
       #layout-header-language,
       #layout-header-setting {
-        border-radius: 9px !important;
+        border-radius: 2px !important;
         padding: 5px !important;
         transition: background-color 0.15s ease !important;
       }
@@ -342,20 +439,21 @@
       #layout-header-theme-change:hover,
       #layout-header-language:hover,
       #layout-header-setting:hover {
-        background: rgba(56, 189, 248, 0.18) !important;
+        background: var(--lv-surface-elevated) !important;
       }
 
       ::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
+        width: 5px;
+        height: 5px;
       }
       ::-webkit-scrollbar-thumb {
-        background: rgba(56, 189, 248, 0.32);
-        border-radius: 999px;
+        background: var(--lv-hairline-strong);
+        border-radius: 0;
       }
 
       /* Prevent clipped labels on segmented controls & long firmware buttons */
       .el-segmented__group {
+        display: flex !important;
         flex-wrap: wrap !important;
       }
       .el-segmented__item-label {
@@ -364,6 +462,7 @@
       }
       .el-button {
         max-width: 100%;
+        border-radius: 2px !important;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -379,13 +478,12 @@
       el.innerHTML = '<span class="lv-toast-dot"></span><span class="lv-toast-text"></span>';
       document.body.appendChild(el);
     }
-    el.querySelector(".lv-toast-text").textContent = label || "Setting Applied";
+    el.querySelector(".lv-toast-text").textContent = label || "APPLIED";
     el.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("show"), 1100);
   }
 
-  // Coalesced RAF animation helper (never forces synchronous layout reflow!)
   const rafPending = new WeakSet();
   function pulseElement(el, cls) {
     if (!el || rafPending.has(el)) return;
@@ -396,18 +494,6 @@
         rafPending.delete(el);
         if (el.isConnected) el.classList.add(cls);
       });
-    });
-  }
-
-  let lastHeroPulse = 0;
-  function triggerDeviceHeroPulse() {
-    const now = performance.now();
-    if (now - lastHeroPulse < 220) return;
-    lastHeroPulse = now;
-    document.querySelectorAll("main img, [class*='mouse'] img, [class*='device'] img").forEach((img) => {
-      if (img.naturalWidth >= 120 || img.clientWidth >= 140) {
-        pulseElement(img, "omni-device-pulse");
-      }
     });
   }
 
@@ -425,7 +511,7 @@
     }
 
     if (!navigator.hid) {
-      showToast("Use Chrome / Edge for WebHID");
+      showToast("WEBHID REQUIRES CHROME / EDGE");
       return;
     }
     isPairing = true;
@@ -434,12 +520,12 @@
       const filters = gm && Array.isArray(gm.filters) ? gm.filters : [];
       const devs = await navigator.hid.requestDevice({ filters });
       if (devs && devs.length > 0) {
-        showToast(`Connected · ${devs[0].productName || "HID Device"}`);
+        showToast(`PAIRED · ${devs[0].productName || "HID"}`);
         window.dispatchEvent(new Event("hid-connect-refresh"));
       }
     } catch (err) {
       if (err && err.name !== "NotFoundError") {
-        showToast("WebHID pairing cancelled");
+        showToast("PAIRING CANCELLED");
       }
     } finally {
       isPairing = false;
@@ -452,8 +538,8 @@
     const btn = document.createElement("button");
     btn.id = "lv-quick-connect";
     btn.type = "button";
-    btn.title = navigator.hid ? "Connect Mouse / Keyboard via WebHID" : "WebHID requires Chrome / Edge";
-    btn.innerHTML = `<span class="lv-qc-dot"></span><span>${navigator.hid ? "+ Connect" : "WebHID (Chrome/Edge)"}</span>`;
+    btn.title = navigator.hid ? "Connect Device via WebHID" : "WebHID requires Chrome / Edge";
+    btn.innerHTML = `<span class="lv-qc-dot"></span><span>${navigator.hid ? "+ PAIR HID" : "CHROME / EDGE"}</span>`;
     btn.addEventListener("click", triggerQuickConnect);
     anchor.insertAdjacentElement("afterend", btn);
   }
@@ -465,18 +551,21 @@
     let lastClickAnim = 0;
     document.addEventListener("click", (e) => {
       const target = e.target;
-      if (!target || target.closest("#ev-demo-dock") || target.closest("#lv-quick-connect")) return;
+      if (!target || target.closest("#atk-demo-dock") || target.closest("#lv-quick-connect")) return;
 
       const navItem = target.closest("[class*='menu-item'], .el-menu-item, [class*='card-cover'], [class*='device-card']");
       if (navItem) {
         setTimeout(() => {
           const main = document.querySelector("main, [class*='config-content'], [class*='right-content'], [class*='mouse-config']") || document.getElementById("performance-setting-polling-rate")?.parentElement?.parentElement;
           if (main) pulseElement(main, "omni-view-enter");
-        }, 40);
+          document.querySelectorAll("main img, [class*='keyboard'] img, [class*='mouse'] img").forEach((img) => {
+            if (img.clientWidth >= 140) pulseElement(img, "omni-hero-enter");
+          });
+        }, 35);
       }
 
       const settingHit = target.closest(
-        ".el-segmented__item, .el-radio-button, .el-switch, .brand-extra-card button, .wl-extra-card button, .lg-extra-card button, .ev-extra-card button, [id^='params-setting-'] button, [id^='performance-setting-'] button"
+        ".el-segmented__item, .el-radio-button, .el-switch, .ev-extra-card button, [id^='params-setting-'] button, [id^='performance-setting-'] button"
       );
       if (settingHit) {
         const now = performance.now();
@@ -484,10 +573,9 @@
           lastClickAnim = now;
           const card = settingHit.closest(".atk-card, #performance-setting-polling-rate, [id^='params-setting-'], [id^='performance-setting-']");
           if (card) pulseElement(card, "omni-card-pulse");
-          triggerDeviceHeroPulse();
         }
         const txt = (settingHit.textContent || "").trim();
-        showToast(txt && txt.length <= 24 ? `Applied · ${txt}` : "Setting Applied");
+        showToast(txt && txt.length <= 24 ? `APPLIED · ${txt}` : "APPLIED");
       }
     }, { capture: true, passive: true });
 
@@ -496,8 +584,7 @@
       if (!inp || inp.tagName !== "INPUT" || inp.type !== "range") return;
       const card = inp.closest(".atk-card");
       if (card) pulseElement(card, "omni-card-pulse");
-      triggerDeviceHeroPulse();
-      showToast("Setting Applied");
+      showToast("APPLIED");
     }, { capture: true, passive: true });
   }
 
@@ -526,7 +613,7 @@
     bindMicroAnimations();
     if (document.title !== BRAND_NAME) document.title = BRAND_NAME;
 
-    // 1. Replace top-left ATK logo with Leviathan Client emblem + Quick-Connect button
+    // 1. Replace top-left ATK logo with Leviathan emblem + Pair HID button
     document.querySelectorAll("header svg, header img, [class*='header'] svg, [class*='header'] img, [class*='logo'] svg, [class*='logo'] img").forEach((el) => {
       if (el.closest(".omni-brand-badge") || el.dataset.omniReplaced) return;
       const rect = el.getBoundingClientRect();
@@ -560,7 +647,7 @@
 
     // 3. Hide Recommend/Promo cards ("Close Recommend", "Black Friday", "Learn More") & ATK-only links
     document.querySelectorAll("a, button, img, .close-btn, .close").forEach((el) => {
-      if (el.classList.contains("omni-hidden") || el.closest(".omni-brand-badge") || el.closest("#ev-demo-dock") || el.id === "lv-quick-connect") return;
+      if (el.classList.contains("omni-hidden") || el.closest(".omni-brand-badge") || el.closest("#atk-demo-dock") || el.id === "lv-quick-connect") return;
       const tag = el.tagName;
       if (tag === "IMG") {
         const src = (el.getAttribute("src") || "").toLowerCase();
@@ -604,12 +691,12 @@
       }
     });
 
-    // 4. Scrub remaining ATK HUB / ATK GEAR strings (preserving real ATK mouse model names)
+    // 4. Scrub remaining ATK HUB / ATK GEAR strings (preserving real ATK device names)
     if (document.body) {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let n;
       while ((n = walker.nextNode())) {
-        if (n.parentElement && n.parentElement.closest("#ev-demo-dock")) continue;
+        if (n.parentElement && n.parentElement.closest("#atk-demo-dock")) continue;
         scrubTextNode(n);
       }
     }

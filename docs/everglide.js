@@ -697,8 +697,9 @@
           const idx = I.gm.deviceHidList.findIndex((d) => d.endpointPath === existing);
           if (idx !== -1) I.gm.deviceHidList.splice(idx, 1);
           activeEndpoints.delete(item.id);
-          b.style.borderColor = "rgba(255,255,255,0.14)";
-          b.style.color = "#e5e5e5";
+          b.style.borderColor = "var(--lv-hairline, rgba(255,255,255,0.2))";
+          b.style.background = "transparent";
+          b.style.color = "var(--lv-ink, #fafafa)";
           return;
         }
         const mockDev = {
@@ -717,8 +718,9 @@
         const pmInst = new I.pm(mockDev, filter);
         activeEndpoints.set(item.id, pmInst.endpointPath);
         I.gm.deviceHidList.push(pmInst);
-        b.style.borderColor = "#ff4d24";
-        b.style.color = "#ff7a59";
+        b.style.borderColor = "var(--lv-ink, #fafafa)";
+        b.style.background = "var(--lv-inv-bg, #fafafa)";
+        b.style.color = "var(--lv-inv-fg, #09090b)";
         try {
           await store.setDeviceByDeviceHid(pmInst);
         } catch (err) {
@@ -741,7 +743,7 @@
     const card = document.createElement("div");
     card.id = id;
     card.className = "atk-card ev-extra-card";
-    card.style.cssText = "background:var(--color-background-card,rgba(255,255,255,0.06));backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:16px 18px;color:var(--color-text-primary-85,#fff);display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;margin-top:12px;";
+    card.style.cssText = "background:var(--lv-surface,#111114);border:1px solid var(--lv-hairline,rgba(255,255,255,0.16));border-radius:2px;padding:16px 18px;color:var(--lv-ink,#fafafa);display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;margin-top:12px;";
 
     const hdr = document.createElement("div");
     hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;";
@@ -755,15 +757,16 @@
       btns.forEach(({ el, val }) => {
         const active = val === cur;
         el.setAttribute("aria-pressed", active ? "true" : "false");
-        el.style.background = active ? "#ffffff" : "rgba(255,255,255,0.07)";
-        el.style.color = active ? "#111111" : "var(--color-text-primary-85,#e5e5e5)";
+        el.style.background = active ? "var(--lv-inv-bg, #fafafa)" : "transparent";
+        el.style.color = active ? "var(--lv-inv-fg, #09090b)" : "var(--lv-ink, #fafafa)";
+        el.style.borderColor = active ? "var(--lv-ink, #fafafa)" : "var(--lv-hairline, rgba(255,255,255,0.16))";
       });
     };
     for (const opt of options) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = opt.label;
-      btn.style.cssText = "flex:1 1 auto;min-width:64px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s ease;font-family:inherit;";
+      btn.style.cssText = "flex:1 1 auto;min-width:64px;padding:8px 12px;border-radius:2px;border:1px solid var(--lv-hairline,rgba(255,255,255,0.16));font-size:12px;font-weight:700;letter-spacing:0.04em;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease;font-family:inherit;";
       btn.addEventListener("click", async () => {
         paint(opt.value);
         await onSelect(opt.value);

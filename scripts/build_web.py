@@ -1,4 +1,5 @@
 """Build standalone static Web version in ./docs for GitHub Pages hosting."""
+import hashlib
 import json
 import os
 import re
@@ -112,19 +113,31 @@ def walk_asar(node, prefix=""):
             out.append((rel, int(v["offset"]), int(v["size"])))
     return out
 
-def patch_index_html(html: str) -> str:
+def file_hash(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()[:10]
+
+def patch_index_html(html: str, hashes: dict, build_ver: str) -> str:
     # Strip baidu analytics
     html = re.sub(r"<script[^>]*>[\s\S]*?hm\.baidu\.com[\s\S]*?</script>", "", html, flags=re.IGNORECASE)
     html = html.replace("<title>ATK HUB</title>", "<title>Leviathan Client</title>")
-    html = html.replace('href="./icons/icon.ico"', 'href="./assets/leviathan-icon.png"')
+    icon_v = hashes["leviathan-icon.png"]
+    html = html.replace('href="./icons/icon.ico"', f'href="./assets/leviathan-icon.png?v={icon_v}"')
     html = html.replace('type="image/x-icon"', 'type="image/png"')
     inject = (
+        '\n  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />'
+        '\n  <meta http-equiv="Pragma" content="no-cache" />'
+        '\n  <meta http-equiv="Expires" content="0" />'
         '\n  <meta name="referrer" content="no-referrer" />'
-        '\n  <link rel="icon" type="image/png" href="./assets/leviathan-icon.png" />'
-        '\n  <script src="./rebrand.js"></script>'
-        '\n  <script src="./everglide.js"></script>'
+        f'\n  <link rel="icon" type="image/png" href="./assets/leviathan-icon.png?v={icon_v}" />'
+        f'\n  <script>window.__LV_BUILD_VER="{build_ver}";</script>'
+        f'\n  <script src="./rebrand.js?v={hashes["rebrand.js"]}"></script>'
+        f'\n  <script src="./everglide.js?v={hashes["everglide.js"]}"></script>'
     )
-    if 'src="./rebrand.js"' not in html:
+    if "__LV_BUILD_VER" not in html:
         html = html.replace("<head>", "<head>" + inject, 1)
     return html
 
@@ -148,6 +161,13 @@ def main():
         shutil.rmtree(DOCS)
     os.makedirs(DOCS, exist_ok=True)
 
+    hashes = {
+        "rebrand.js": file_hash(os.path.join(SRC_DIR, "rebrand.js")),
+        "everglide.js": file_hash(os.path.join(SRC_DIR, "everglide.js")),
+        "leviathan-icon.png": file_hash(os.path.join(ASSETS_DIR, "leviathan-icon.png")),
+    }
+    build_ver = hashlib.sha256("|".join(hashes.values()).encode("utf-8")).hexdigest()[:12]
+
     with open(asar_path, "rb") as f:
         hdr = f.read(16)
         header_size = struct.unpack("<I", hdr[4:8])[0]
@@ -170,7 +190,7 @@ def main():
             data = f.read(sz)
 
             if rel == "index.html":
-                data = patch_index_html(data.decode("utf-8")).encode("utf-8")
+                data = patch_index_html(data.decode("utf-8"), hashes, build_ver).encode("utf-8")
             elif rel.startswith("static/ipcrenderer-util-") and rel.endswith(".js"):
                 data = WEB_IPC_SHIM_JS.encode("utf-8")
             elif rel.startswith("static/useDevice-") and rel.endswith(".js"):
@@ -200,12 +220,14 @@ def main():
     if os.path.isdir(os.path.join(DOCS, "icons")):
         shutil.copy2(os.path.join(ASSETS_DIR, "icon.ico"), os.path.join(DOCS, "icons", "icon.ico"))
 
-    # GitHub Pages essentials: .nojekyll + 404.html SPA fallback
+    # GitHub Pages essentials: .nojekyll + 404.html SPA fallback + version.json for zero-cache auto-update
     with open(os.path.join(DOCS, ".nojekyll"), "w", encoding="utf-8") as nf:
         nf.write("")
+    with open(os.path.join(DOCS, "version.json"), "w", encoding="utf-8") as vf:
+        json.dump({"v": build_ver}, vf)
     shutil.copy2(os.path.join(DOCS, "index.html"), os.path.join(DOCS, "404.html"))
 
-    print(f"Exported {count} ASAR files + drivers + icons into {DOCS}")
+    print(f"Exported {count} ASAR files + drivers + icons (ver={build_ver}) into {DOCS}")
 
 if __name__ == "__main__":
     main()
