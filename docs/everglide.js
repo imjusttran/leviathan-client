@@ -672,7 +672,7 @@
     const toggleBtn = document.createElement("button");
     toggleBtn.id = "atk-ev-demo-btn";
     toggleBtn.type = "button";
-    toggleBtn.textContent = "Demo Thiết Bị";
+    toggleBtn.textContent = "Demo Studio";
     toggleBtn.style.cssText = "padding:6px 13px;border-radius:9px;border:1px solid rgba(255,255,255,0.14);background:#1e1e1e;color:#e5e5e5;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.4);font-family:inherit;";
     toggleBtn.addEventListener("click", () => {
       menu.style.display = menu.style.display === "none" ? "flex" : "none";
@@ -743,7 +743,7 @@
     const card = document.createElement("div");
     card.id = id;
     card.className = "atk-card ev-extra-card";
-    card.style.cssText = "background:var(--lv-surface,#111114);border:1px solid var(--lv-hairline,rgba(255,255,255,0.16));border-radius:2px;padding:16px 18px;color:var(--lv-ink,#fafafa);display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;margin-top:12px;";
+    card.style.cssText = "background:var(--lv-surface,#141417);border:1px solid var(--lv-border,rgba(255,255,255,0.11));border-radius:6px;padding:14px 16px;color:var(--lv-ink,#f4f4f5);display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;margin-top:12px;";
 
     const hdr = document.createElement("div");
     hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;";

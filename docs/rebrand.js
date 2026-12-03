@@ -1,13 +1,12 @@
-// Leviathan Client — Monochrome Editorial / Noir & Ivory Artistic UI
-// Zero-Lag DOM/GPU Optimization, Safe WebHID Write Queue, Auto-Update Cache Bust, and Ink-Wipe Transitions.
+// Leviathan — Lightweight Functional Hardware Studio UI (Zero-Slop, Fast, Monochrome)
 (function () {
   if (typeof window === "undefined") return;
 
-  const BRAND_NAME = "Leviathan Client";
+  const BRAND_NAME = "Leviathan";
   const LEVIATHAN_ICON_HTML =
-    '<img src="./assets/leviathan-icon.png" alt="Leviathan Client" width="22" height="22" style="border-radius:3px;flex-shrink:0;display:block;object-fit:contain;filter:grayscale(1) contrast(1.15);" />';
+    '<img src="./assets/leviathan-icon.png" alt="Leviathan" width="20" height="20" style="border-radius:3px;flex-shrink:0;display:block;object-fit:contain;" />';
 
-  // Fast-circuit dead China/telemetry APIs on Web & Desktop so initial load never stalls or logs 401s
+  // 1. Short-circuit dead telemetry/China APIs immediately (0ms, no 401s or hangs)
   (function installFastNetworkShim() {
     if (window.__lvNetShimmed) return;
     window.__lvNetShimmed = true;
@@ -17,12 +16,7 @@
       window.fetch = function (input, init) {
         const url = typeof input === "string" ? input : input?.url || "";
         if (BLOCK_HOSTS.test(url)) {
-          return Promise.resolve(
-            new Response('{"code":0,"data":{}}', {
-              status: 200,
-              headers: { "Content-Type": "application/json" },
-            })
-          );
+          return Promise.resolve(new Response('{"code":0,"data":{}}', { status: 200, headers: { "Content-Type": "application/json" } }));
         }
         return origFetch.call(this, input, init);
       };
@@ -39,174 +33,103 @@
         Object.defineProperty(this, "readyState", { value: 4, configurable: true });
         Object.defineProperty(this, "status", { value: 200, configurable: true });
         Object.defineProperty(this, "responseText", { value: '{"code":0,"data":{}}', configurable: true });
-        setTimeout(() => {
-          this.onreadystatechange?.();
-          this.onload?.();
-        }, 0);
+        setTimeout(() => { this.onreadystatechange?.(); this.onload?.(); }, 0);
         return;
       }
       return origSend.apply(this, args);
     };
   })();
 
-  // Auto-refresh Web build when GitHub Pages deploys a newer version (no Ctrl+F5 needed)
+  // 2. Auto-refresh Web build on GitHub Pages when a newer version.json is deployed
   (function checkWebUpdate() {
     if (typeof window.__LV_BUILD_VER !== "string" || !location.protocol.startsWith("http")) return;
-    const isLocal = location.hostname === "127.0.0.1" || location.hostname === "localhost";
-    if (isLocal) return;
+    if (location.hostname === "127.0.0.1" || location.hostname === "localhost") return;
     const guardKey = "lv_reloaded_for";
     fetch(`./version.json?_=${Date.now()}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((info) => {
-        if (!info || !info.v || info.v === window.__LV_BUILD_VER) return;
-        if (sessionStorage.getItem(guardKey) === info.v) return;
+        if (!info?.v || info.v === window.__LV_BUILD_VER || sessionStorage.getItem(guardKey) === info.v) return;
         sessionStorage.setItem(guardKey, info.v);
-        if ("caches" in window) {
-          caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
-        }
+        if ("caches" in window) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
         location.reload();
       })
       .catch(() => {});
   })();
 
-  // Serialize concurrent WebHID writes per device so rapid clicking never wedges or crashes the HID pipe
-  function installWebHidQueue() {
+  // 3. Per-device WebHID write queue so rapid clicks never race or wedge the pipe
+  (function installWebHidQueue() {
     if (window.__lvHidQueued || typeof HIDDevice === "undefined") return;
     window.__lvHidQueued = true;
     const queues = new WeakMap();
     const wrap = (orig) => function (...args) {
-      const prev = queues.get(this) || Promise.resolve();
-      const next = prev
-        .catch(() => {})
-        .then(() => orig.apply(this, args));
+      const next = (queues.get(this) || Promise.resolve()).catch(() => {}).then(() => orig.apply(this, args));
       queues.set(this, next);
       return next;
     };
-    if (HIDDevice.prototype.sendReport) {
-      HIDDevice.prototype.sendReport = wrap(HIDDevice.prototype.sendReport);
-    }
-    if (HIDDevice.prototype.sendFeatureReport) {
-      HIDDevice.prototype.sendFeatureReport = wrap(HIDDevice.prototype.sendFeatureReport);
-    }
+    if (HIDDevice.prototype.sendReport) HIDDevice.prototype.sendReport = wrap(HIDDevice.prototype.sendReport);
+    if (HIDDevice.prototype.sendFeatureReport) HIDDevice.prototype.sendFeatureReport = wrap(HIDDevice.prototype.sendFeatureReport);
     window.addEventListener("unhandledrejection", (e) => {
-      const msg = String(e?.reason?.message || e?.reason || "");
-      if (/HID|NotAllowedError|InvalidStateError|NetworkError/i.test(msg)) {
+      if (/HID|NotAllowedError|InvalidStateError|NetworkError/i.test(String(e?.reason?.message || e?.reason || ""))) {
         e.preventDefault();
       }
     });
-  }
-  installWebHidQueue();
+  })();
+
+  // 4. Zero-duration WAAPI shim: kills FLIP/scale animations on category switch while keeping .finished Promises valid
+  (function disableWaapiAnimations() {
+    if (window.__lvWaapiPatched || typeof Element === "undefined" || !Element.prototype.animate) return;
+    window.__lvWaapiPatched = true;
+    const origAnimate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const opts = typeof options === "number" ? { duration: 0 } : Object.assign({}, options || {}, { duration: 0, delay: 0 });
+      return origAnimate.call(this, keyframes, opts);
+    };
+  })();
 
   function injectStyle() {
     if (document.getElementById("leviathan-rebrand-style")) return;
     const style = document.createElement("style");
     style.id = "leviathan-rebrand-style";
     style.textContent = `
-      /* === LEVIATHAN MONOCHROME NOIR & IVORY DESIGN SYSTEM === */
       :root, html.dark {
-        --el-color-primary: #fafafa !important;
+        --el-color-primary: #f4f4f5 !important;
         --el-color-primary-light-3: #d4d4d8 !important;
         --el-color-primary-light-5: #a1a1aa !important;
         --el-color-primary-dark-2: #ffffff !important;
-        --color-primary: #fafafa !important;
-        --lv-ink: #fafafa;
-        --lv-paper: #09090b;
-        --lv-surface: #111114;
-        --lv-surface-elevated: #18181c;
-        --lv-hairline: rgba(255, 255, 255, 0.16);
-        --lv-hairline-strong: rgba(255, 255, 255, 0.42);
-        --lv-muted: rgba(255, 255, 255, 0.56);
-        --lv-inv-bg: #fafafa;
-        --lv-inv-fg: #09090b;
-        --lv-grid-line: rgba(255, 255, 255, 0.032);
+        --color-primary: #f4f4f5 !important;
+        --lv-bg: #0c0c0e;
+        --lv-surface: #141417;
+        --lv-surface-2: #1c1c21;
+        --lv-ink: #f4f4f5;
+        --lv-muted: #8e8e98;
+        --lv-border: rgba(255, 255, 255, 0.11);
+        --lv-border-strong: rgba(255, 255, 255, 0.28);
+        --lv-inv-bg: #f4f4f5;
+        --lv-inv-fg: #0c0c0e;
       }
       html:not(.dark) {
-        --el-color-primary: #111113 !important;
+        --el-color-primary: #18181b !important;
         --el-color-primary-light-3: #3f3f46 !important;
         --el-color-primary-light-5: #71717a !important;
-        --el-color-primary-dark-2: #000000 !important;
-        --color-primary: #111113 !important;
-        --lv-ink: #111113;
-        --lv-paper: #f6f5f1;
+        --el-color-primary-dark-2: #09090b !important;
+        --color-primary: #18181b !important;
+        --lv-bg: #f4f4f2;
         --lv-surface: #ffffff;
-        --lv-surface-elevated: #efede8;
-        --lv-hairline: rgba(17, 17, 19, 0.16);
-        --lv-hairline-strong: rgba(17, 17, 19, 0.48);
-        --lv-muted: rgba(17, 17, 19, 0.58);
-        --lv-inv-bg: #111113;
-        --lv-inv-fg: #f6f5f1;
-        --lv-grid-line: rgba(17, 17, 19, 0.038);
+        --lv-surface-2: #ecece9;
+        --lv-ink: #18181b;
+        --lv-muted: #71717a;
+        --lv-border: rgba(0, 0, 0, 0.1);
+        --lv-border-strong: rgba(0, 0, 0, 0.28);
+        --lv-inv-bg: #18181b;
+        --lv-inv-fg: #ffffff;
       }
 
-      /* Architectural Drafting Grid Backdrop */
       body {
-        background-color: var(--lv-paper) !important;
-        background-image:
-          linear-gradient(to right, var(--lv-grid-line) 1px, transparent 1px),
-          linear-gradient(to bottom, var(--lv-grid-line) 1px, transparent 1px) !important;
-        background-size: 40px 40px !important;
+        background: var(--lv-bg) !important;
         color: var(--lv-ink) !important;
-        letter-spacing: -0.005em;
       }
 
-      /* Artistic Non-AI Keyframes: Editorial Ink-Wipe Curtain & Hairline Trace */
-      @keyframes lvInkCurtain {
-        0%   { opacity: 0; clip-path: inset(0 0 8% 0); transform: translateY(14px); }
-        100% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
-      }
-      @keyframes lvHeroReveal {
-        0%   { opacity: 0; clip-path: inset(0 12% 0 12%); transform: translateY(8px); }
-        100% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
-      }
-      @keyframes lvInkFlash {
-        0%   { border-color: var(--lv-ink); }
-        100% { border-color: var(--lv-hairline); }
-      }
-      .omni-view-enter {
-        animation: lvInkCurtain 0.36s cubic-bezier(0.16, 1, 0.3, 1) both !important;
-      }
-      .omni-hero-enter {
-        animation: lvHeroReveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) both !important;
-      }
-      .omni-card-pulse {
-        animation: lvInkFlash 0.5s cubic-bezier(0.16, 1, 0.3, 1) !important;
-      }
-
-      /* Gallery Plaque Toast (sharp monochrome, zero pill glow) */
-      #lv-toast {
-        position: fixed;
-        top: 62px;
-        left: 50%;
-        transform: translateX(-50%) translateY(-8px);
-        opacity: 0;
-        pointer-events: none;
-        z-index: 99999;
-        display: inline-flex;
-        align-items: center;
-        gap: 9px;
-        padding: 7px 16px;
-        border-radius: 2px;
-        background: var(--lv-inv-bg);
-        color: var(--lv-inv-fg);
-        border: 1px solid var(--lv-ink);
-        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.28);
-        font-size: 11.5px;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      #lv-toast.show {
-        opacity: 1;
-        transform: translateX(-50%) translateY(0);
-      }
-      #lv-toast .lv-toast-dot {
-        width: 6px;
-        height: 6px;
-        background: currentColor;
-      }
-
-      /* Hide ATK-only header, promo banners, and Close Recommend cards */
+      /* Hide ATK-only clutter & promo banners */
       #layout-header-user,
       button.message-trigger,
       #hub-message-center,
@@ -220,129 +143,319 @@
       [class*="recommend"]:has(.close),
       div:has(> div > .close-btn),
       div:has(> div > div > .close-btn),
-      div:has(> div > .close):has(a, button),
-      div:has(> div > div > .close):has(a, button) {
+      .home-device > :not(#lv-home),
+      .home-device .empty-page,
+      .empty-page,
+      #hub-easter-egg-background,
+      body:has(aside) #atk-demo-dock {
         display: none !important;
       }
 
-      /* Editorial Masthead Badge (strictly monochrome ink & hairline) */
-      .omni-brand-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 9px;
-        font-weight: 800;
-        font-size: 12.5px;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        padding: 4px 12px 4px 6px;
-        border-radius: 2px;
-        background: transparent;
-        border: 1px solid var(--lv-hairline-strong);
-        color: var(--lv-ink);
-        user-select: none;
-        line-height: 1;
-      }
-      .omni-brand-badge .omni-word-2 {
-        opacity: 0.55;
-        font-weight: 600;
-      }
-
-      /* Quick-Connect WebHID Architectural Button */
-      #lv-quick-connect {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        margin-left: 10px;
-        padding: 5px 13px;
-        border-radius: 2px;
-        border: 1px solid var(--lv-ink);
-        background: var(--lv-inv-bg);
-        color: var(--lv-inv-fg);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease, box-shadow 0.18s ease;
-        white-space: nowrap;
-      }
-      #lv-quick-connect:hover {
-        transform: translate(-1px, -1px);
-        box-shadow: 3px 3px 0 var(--lv-hairline-strong);
-      }
-      #lv-quick-connect:active {
-        transform: translate(0, 0);
-        box-shadow: none;
-      }
-      #lv-quick-connect .lv-qc-dot {
-        width: 5px;
-        height: 5px;
-        background: currentColor;
-      }
-
-      /* Top Header & Left Architectural Rail */
+      /* Compact Top Header */
       header,
       [class*="layout-header"] {
         background: var(--lv-surface) !important;
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
-        border-bottom: 1px solid var(--lv-hairline) !important;
+        border-bottom: 1px solid var(--lv-border) !important;
+        height: 48px !important;
+        padding: 0 18px !important;
       }
 
-      aside,
-      [class*="aside"],
-      [class*="left-menu"],
-      [class*="sidebar"] {
+      .lv-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding-right: 12px;
+        border-right: 1px solid var(--lv-border);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--lv-ink);
+        user-select: none;
+      }
+
+      #lv-quick-connect {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 10px;
+        padding: 4px 10px;
+        border-radius: 4px;
+        border: 1px solid var(--lv-border-strong);
+        background: var(--lv-inv-bg);
+        color: var(--lv-inv-fg);
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: opacity 0.12s ease;
+      }
+      #lv-quick-connect:hover { opacity: 0.86; }
+
+      /* Horizontal Studio Sub-Nav (replaces vertical ATK sidebar) */
+      .hub-route-transition-host,
+      div:has(> aside),
+      div:has(> .side-layout) {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100% !important;
+      }
+      .side-layout,
+      div:has(> aside) > :first-child:has(aside) {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        flex: 0 0 auto !important;
+      }
+      .hub-route-transition-host > .flex-1,
+      .hub-feature-outlet,
+      div:has(> aside) > .flex-1,
+      div:has(> .side-layout) > .flex-1,
+      div:has(> aside) > main {
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        flex: 1 1 0% !important;
+        overflow-y: auto !important;
+      }
+      .hub-route-transition-host > .flex-1 > div {
+        justify-content: flex-start !important;
+        align-items: stretch !important;
+      }
+      aside {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 8px !important;
         background: var(--lv-surface) !important;
         border-radius: 0 !important;
-        border-right: 1px solid var(--lv-hairline) !important;
+        border: none !important;
+        border-bottom: 1px solid var(--lv-border) !important;
+        margin: 0 !important;
+        padding: 6px 18px !important;
         backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
       }
-
-      /* Gallery Device Cards with Architectural Corner Registration */
-      [class*="card-cover"],
-      [class*="device-card"] {
-        position: relative;
-        background: var(--lv-surface) !important;
-        border-radius: 2px !important;
-        border: 1px solid var(--lv-hairline) !important;
-        box-shadow: none !important;
-        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      aside .sidebar-toggle { display: none !important; }
+      aside > div,
+      #layout-sidebar-device,
+      #layout-sidebar-config,
+      #layout-sidebar-nav {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 4px !important;
+        width: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
       }
-      [class*="card-cover"]:hover,
-      [class*="device-card"]:hover {
-        transform: translate(-2px, -3px) !important;
-        border-color: var(--lv-ink) !important;
-        box-shadow: 5px 5px 0 var(--lv-hairline-strong) !important;
+      aside ul,
+      aside .el-menu {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 2px !important;
+        border: none !important;
+        background: transparent !important;
+        width: auto !important;
       }
-      [class*="card-cover"]:active,
-      [class*="device-card"]:active {
-        transform: translate(0, 0) !important;
-        box-shadow: none !important;
+      aside .menu-link {
+        width: auto !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        transform: none !important;
+        background: transparent !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
       }
-
-      /* Sidebar Navigation Items */
-      [class*="menu-item"],
-      .el-menu-item {
-        border-radius: 2px !important;
-        border-left: 2px solid transparent !important;
-        transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      aside [class*="menu-item"],
+      aside .el-menu-item {
+        height: 32px !important;
+        line-height: 32px !important;
+        padding: 0 10px !important;
+        border-radius: 4px !important;
+        border: 1px solid transparent !important;
+        width: auto !important;
+        color: var(--lv-muted) !important;
+        background: transparent !important;
+        transition: background-color 0.1s ease, color 0.1s ease !important;
       }
-      [class*="menu-item"]:hover,
-      .el-menu-item:hover {
-        transform: translateX(2px);
+      aside [class*="menu-item"]:hover,
+      aside .el-menu-item:hover {
+        background: var(--lv-surface-2) !important;
+        color: var(--lv-ink) !important;
       }
-      [class*="menu-item"].active,
-      [class*="menu-item"].is-active,
-      [class*="nav-item"].active,
-      .el-menu-item.is-active {
-        background: var(--lv-surface-elevated) !important;
-        border-left: 2px solid var(--lv-ink) !important;
+      aside [class*="menu-item"].active,
+      aside [class*="menu-item"].is-active,
+      aside .el-menu-item.is-active {
+        background: var(--lv-surface-2) !important;
+        border-color: var(--lv-border-strong) !important;
+        color: var(--lv-ink) !important;
+      }
+      aside [class*="menu-item"].active *,
+      aside [class*="menu-item"].is-active *,
+      aside .el-menu-item.is-active * {
+        background: transparent !important;
         color: var(--lv-ink) !important;
       }
 
-      /* Monochrome Inverted Active States (Polling Rate, Segmented, Radio, Switches, Primary Buttons) */
+      /* Streamlined Functional Home Screen */
+      #lv-home {
+        width: 100%;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 28px 24px 48px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .lv-home-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--lv-border);
+      }
+      .lv-home-title {
+        font-size: 18px;
+        font-weight: 700;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+      .lv-home-sub {
+        font-size: 12px;
+        color: var(--lv-muted);
+        margin-left: 10px;
+      }
+      .lv-btn {
+        padding: 7px 14px;
+        border-radius: 4px;
+        border: 1px solid var(--lv-border-strong);
+        background: var(--lv-inv-bg);
+        color: var(--lv-inv-fg);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.12s ease;
+      }
+      .lv-btn:hover { opacity: 0.86; }
+      .lv-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 12px;
+      }
+      .lv-card {
+        background: var(--lv-surface);
+        border: 1px solid var(--lv-border);
+        border-radius: 6px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        cursor: pointer;
+        transition: border-color 0.12s ease, background-color 0.12s ease;
+      }
+      .lv-card:hover {
+        border-color: var(--lv-border-strong);
+        background: var(--lv-surface-2);
+      }
+      .lv-card-img {
+        height: 104px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .lv-card-img img {
+        max-height: 100%;
+        max-width: 100%;
+        object-fit: contain;
+      }
+      .lv-card-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .lv-card-tag {
+        font-size: 10.5px;
+        color: var(--lv-muted);
+        font-weight: 600;
+      }
+      .lv-empty {
+        border: 1px dashed var(--lv-border-strong);
+        border-radius: 6px;
+        padding: 32px 20px;
+        text-align: center;
+        font-size: 12.5px;
+        color: var(--lv-muted);
+      }
+      .lv-demo-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding-top: 12px;
+        border-top: 1px solid var(--lv-border);
+      }
+      .lv-demo-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--lv-muted);
+        margin-right: 6px;
+      }
+      .lv-demo-chip {
+        padding: 5px 10px;
+        border-radius: 4px;
+        border: 1px solid var(--lv-border);
+        background: var(--lv-surface);
+        color: var(--lv-ink);
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.12s ease, background-color 0.12s ease;
+      }
+      .lv-demo-chip:hover {
+        border-color: var(--lv-border-strong);
+        background: var(--lv-surface-2);
+      }
+
+      /* Clean Flat Settings Cards & Controls */
+      .atk-card,
+      #performance-setting-polling-rate,
+      [id^="params-setting-"],
+      [id^="performance-setting-"] {
+        background: var(--lv-surface) !important;
+        border-radius: 6px !important;
+        border: 1px solid var(--lv-border) !important;
+        box-shadow: none !important;
+        padding: 14px 16px !important;
+      }
+
+      .el-segmented {
+        background: var(--lv-surface-2) !important;
+        border: 1px solid var(--lv-border) !important;
+        border-radius: 4px !important;
+        padding: 2px !important;
+      }
       .el-segmented__item-selected,
       #performance-setting-polling-rate .el-segmented__item-selected,
       .el-radio-button__original-radio:checked + .el-radio-button__inner,
@@ -352,251 +465,336 @@
       .el-button--primary,
       .el-switch.is-checked .el-switch__core {
         background: var(--lv-inv-bg) !important;
-        border-color: var(--lv-ink) !important;
+        border-color: var(--lv-inv-bg) !important;
         box-shadow: none !important;
         color: var(--lv-inv-fg) !important;
-        border-radius: 2px !important;
-        transition: background-color 0.18s ease, color 0.18s ease !important;
+        border-radius: 4px !important;
       }
       .el-segmented__item.is-selected,
       .el-segmented__item.is-selected .el-segmented__item-label {
         color: var(--lv-inv-fg) !important;
-        font-weight: 700 !important;
+        font-weight: 600 !important;
       }
       .el-switch.is-checked .el-switch__core .el-switch__action {
         background: var(--lv-inv-fg) !important;
       }
 
-      /* Ultra-thin Ink Slider */
-      .el-slider__runway {
-        height: 2px !important;
-        background: var(--lv-hairline) !important;
-      }
-      .el-slider__bar {
-        height: 2px !important;
-        background: var(--lv-ink) !important;
-      }
+      .el-slider__runway { height: 3px !important; background: var(--lv-border-strong) !important; }
+      .el-slider__bar { height: 3px !important; background: var(--lv-ink) !important; }
       .el-slider__button {
         width: 12px !important;
         height: 12px !important;
-        border-radius: 2px !important;
+        border-radius: 50% !important;
         border: 2px solid var(--lv-ink) !important;
-        background: var(--lv-paper) !important;
-        box-shadow: none !important;
-      }
-
-      /* Ink-Framed Specification Cards */
-      .atk-card,
-      #performance-setting-polling-rate,
-      [id^="params-setting-"],
-      [id^="performance-setting-"] {
         background: var(--lv-surface) !important;
-        border-radius: 2px !important;
-        border: 1px solid var(--lv-hairline) !important;
         box-shadow: none !important;
-        transition: border-color 0.2s ease !important;
-      }
-      .atk-card:hover,
-      #performance-setting-polling-rate:hover {
-        border-color: var(--lv-hairline-strong) !important;
       }
 
-      /* Keyboard Keycaps Monochrome Architectural Polish */
-      [class*="key-item"],
-      [class*="keycap"] {
-        border-radius: 3px !important;
-        transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease !important;
-      }
-
-      /* Demo Dock Monochrome Gallery Trigger */
-      #atk-ev-demo-btn {
-        background: var(--lv-inv-bg) !important;
-        border: 1px solid var(--lv-ink) !important;
-        border-radius: 2px !important;
-        color: var(--lv-inv-fg) !important;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        font-size: 11px !important;
-        font-weight: 700 !important;
-        box-shadow: 3px 3px 0 var(--lv-hairline-strong) !important;
-      }
+      #atk-ev-demo-btn,
       #atk-demo-menu {
         background: var(--lv-surface) !important;
-        border: 1px solid var(--lv-hairline-strong) !important;
-        border-radius: 2px !important;
-        box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35) !important;
+        border: 1px solid var(--lv-border-strong) !important;
+        border-radius: 6px !important;
+        color: var(--lv-ink) !important;
+        box-shadow: none !important;
       }
 
-      #layout-header-theme-set,
-      #layout-header-theme-change,
-      #layout-header-language,
-      #layout-header-setting {
-        border-radius: 2px !important;
-        padding: 5px !important;
-        transition: background-color 0.15s ease !important;
+      .el-segmented__group { display: flex !important; flex-wrap: wrap !important; }
+      .el-segmented__item-label { overflow: visible !important; text-overflow: clip !important; }
+      .el-button { max-width: 100%; border-radius: 4px !important; }
+
+      /* Prevent black-filled inputs/forms & kill key-scaling / route-slide animations */
+      .el-input__wrapper,
+      .el-select__wrapper,
+      .el-textarea__inner,
+      .search-input-no-border .el-input__wrapper {
+        background: var(--lv-surface-2) !important;
+        box-shadow: 0 0 0 1px var(--lv-border) inset !important;
+        color: var(--lv-ink) !important;
       }
-      #layout-header-theme-set:hover,
-      #layout-header-theme-change:hover,
-      #layout-header-language:hover,
-      #layout-header-setting:hover {
-        background: var(--lv-surface-elevated) !important;
+      [class*="-enter-active"],
+      [class*="-leave-active"] {
+        transition: none !important;
+        animation: none !important;
+      }
+      .hub-route-transition-host,
+      .hub-route-transition-host *:not(.el-switch__action):not(.el-switch__core):not(.el-slider__button):not(.el-slider__bar),
+      .hub-feature-outlet,
+      .hub-feature-outlet *:not(.el-switch__action):not(.el-switch__core):not(.el-slider__button):not(.el-slider__bar),
+      .keyboard-container-wrapper,
+      .keyboard-container,
+      .keyboard-key,
+      .keyboard-key .key-content,
+      .keyboard-key .key-transition-bg,
+      .keyboard-key__indicator {
+        transition-property: background-color, border-color, color, opacity !important;
+        transition-duration: 0.08s !important;
+        animation: none !important;
+      }
+      .keyboard-key:hover,
+      .keyboard-key:active,
+      .key-activate .key-content,
+      .keyboard-key--multi-layer:hover .keyboard-key__indicator {
+        transform: none !important;
+      }
+      [class*="h-[51%]"]:has(.keyboard-container) {
+        flex: 0 0 308px !important;
+        height: 308px !important;
       }
 
-      ::-webkit-scrollbar {
-        width: 5px;
-        height: 5px;
+      /* Fast Left-to-Right Key Setting Update Sweep (Trigger Settings only) */
+      @keyframes lv-trig-sweep {
+        0% { opacity: 0.22; }
+        100% { opacity: 1; }
       }
-      ::-webkit-scrollbar-thumb {
-        background: var(--lv-hairline-strong);
-        border-radius: 0;
+      body:has(#trigger-setting-rapid-trigger) .keyboard-area.lv-sweeping .keyboard-key {
+        animation: lv-trig-sweep 150ms ease-out var(--lv-col-delay, 0ms) both !important;
       }
 
-      /* Prevent clipped labels on segmented controls & long firmware buttons */
-      .el-segmented__group {
-        display: flex !important;
-        flex-wrap: wrap !important;
+      /* Mouse Settings (.velota-*): Fix clipped layouts & broken dark-only color blocks */
+      .velota-card,
+      .velota-mouse-key-change-panel,
+      .velota-dpi-row,
+      .velota-dongle-light-card,
+      .velota-dialog.el-dialog,
+      .velota-keyboard-tooltip-popper {
+        background: var(--lv-surface) !important;
+        color: var(--lv-ink) !important;
+        border: 1px solid var(--lv-border) !important;
+        border-radius: 6px !important;
+        box-shadow: none !important;
       }
-      .el-segmented__item-label {
+      .velota-card::before,
+      .velota-keyboard-tooltip-popper::before,
+      .velota-mouse-key-change-panel::before,
+      .velota-mouse-key-list__item.is-active::before {
+        display: none !important;
+      }
+      .velota-segmented {
+        background: var(--lv-surface-2) !important;
+        border: 1px solid var(--lv-border) !important;
+        border-radius: 4px !important;
+      }
+      .velota-mouse-key-list__item,
+      .velota-chip-btn,
+      .velota-mouse-key__label,
+      .velota-keyboard-tooltip__mouse-key,
+      .velota-drawer__close {
+        background: var(--lv-surface-2) !important;
+        color: var(--lv-ink) !important;
+        border: 1px solid var(--lv-border) !important;
+        box-shadow: none !important;
+      }
+      .velota-mouse-key-list__item.is-active,
+      .velota-chip-btn--primary,
+      .velota-keyboard-tooltip__switch-item.is-active,
+      .velota-mouse-key__hotspot.is-active .velota-mouse-key__label {
+        background: var(--lv-inv-bg) !important;
+        color: var(--lv-inv-fg) !important;
+        border-color: var(--lv-inv-bg) !important;
+      }
+      .velota-card-header-title,
+      .velota-keyboard-tooltip__title,
+      .velota-mouse-key__title,
+      .velota-mouse-key__desc,
+      .velota-dialog__title,
+      .velota-dialog .el-dialog__body,
+      .velota-dialog .el-input__inner,
+      .velota-mouse-key-change-panel__sidebar .el-input__inner {
+        color: var(--lv-ink) !important;
+      }
+      .velota-mouse-key__hotspot.is-active .velota-mouse-key__title,
+      .velota-mouse-key__hotspot.is-active .velota-mouse-key__desc {
+        color: var(--lv-inv-fg) !important;
+      }
+      .page-container.velota-mouse-change-key {
+        height: 100% !important;
+        max-width: 100% !important;
+        padding: 12px 18px !important;
         overflow: visible !important;
-        text-overflow: clip !important;
       }
-      .el-button {
-        max-width: 100%;
-        border-radius: 2px !important;
+      .velota-mouse-change-key .config-main,
+      .velota-mouse-change-key__layout {
+        height: 100% !important;
+        flex-wrap: nowrap !important;
+        gap: 12px !important;
+        overflow: visible !important;
       }
+      .velota-mouse-change-key__preview {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        min-height: 460px !important;
+        padding: 36px 16px 24px !important;
+        overflow: visible !important;
+      }
+      .velota-mouse-change-key__mouse-wrap {
+        position: relative !important;
+        top: auto !important;
+        transform: none !important;
+        height: 100% !important;
+        max-height: calc(100% - 56px) !important;
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: visible !important;
+      }
+      .velota-mouse-key {
+        width: 100% !important;
+        height: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: visible !important;
+      }
+      .velota-mouse-change-key__bottom,
+      .velota-mouse-change-key__reset {
+        position: relative !important;
+        bottom: auto !important;
+        left: auto !important;
+        transform: none !important;
+        margin-top: 12px !important;
+        flex-shrink: 0 !important;
+      }
+      .velota-mouse-change-key__panel-shell--open {
+        min-width: 340px !important;
+        flex: 0 0 420px !important;
+        width: 420px !important;
+        max-width: 44% !important;
+      }
+
+      ::-webkit-scrollbar { width: 5px; height: 5px; }
+      ::-webkit-scrollbar-thumb { background: var(--lv-border-strong); border-radius: 3px; }
     `;
     (document.head || document.documentElement).appendChild(style);
-  }
-
-  let toastTimer = null;
-  function showToast(label) {
-    if (!document.body) return;
-    let el = document.getElementById("lv-toast");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "lv-toast";
-      el.innerHTML = '<span class="lv-toast-dot"></span><span class="lv-toast-text"></span>';
-      document.body.appendChild(el);
-    }
-    el.querySelector(".lv-toast-text").textContent = label || "APPLIED";
-    el.classList.add("show");
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 1100);
-  }
-
-  const rafPending = new WeakSet();
-  function pulseElement(el, cls) {
-    if (!el || rafPending.has(el)) return;
-    rafPending.add(el);
-    el.classList.remove(cls);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        rafPending.delete(el);
-        if (el.isConnected) el.classList.add(cls);
-      });
-    });
   }
 
   let isPairing = false;
   async function triggerQuickConnect() {
     if (isPairing) return;
     const nativeBtn = Array.from(document.querySelectorAll("button")).find((b) => {
-      if (b.id === "lv-quick-connect" || b.classList.contains("omni-hidden")) return false;
-      const t = (b.textContent || "").trim();
-      return /^(Connect|Add Device|Pair|Kết nối|添加设备|连接设备)$/i.test(t);
+      if (b.id === "lv-quick-connect" || b.classList.contains("omni-hidden") || b.closest("#lv-home")) return false;
+      return /^(Connect|Add Device|Pair|Kết nối|添加设备|连接设备)$/i.test((b.textContent || "").trim());
     });
-    if (nativeBtn) {
-      nativeBtn.click();
-      return;
-    }
-
-    if (!navigator.hid) {
-      showToast("WEBHID REQUIRES CHROME / EDGE");
-      return;
-    }
+    if (nativeBtn) { nativeBtn.click(); return; }
+    if (!navigator.hid) return;
     isPairing = true;
     try {
-      const gm = window.__atkInternals?.gm;
-      const filters = gm && Array.isArray(gm.filters) ? gm.filters : [];
+      const filters = window.__atkInternals?.gm?.filters || [];
       const devs = await navigator.hid.requestDevice({ filters });
-      if (devs && devs.length > 0) {
-        showToast(`PAIRED · ${devs[0].productName || "HID"}`);
-        window.dispatchEvent(new Event("hid-connect-refresh"));
-      }
-    } catch (err) {
-      if (err && err.name !== "NotFoundError") {
-        showToast("PAIRING CANCELLED");
-      }
+      if (devs?.length) window.dispatchEvent(new Event("hid-connect-refresh"));
+    } catch (_) {
     } finally {
       isPairing = false;
     }
   }
 
   function ensureQuickConnectButton(anchor) {
-    if (!anchor || !anchor.parentElement) return;
-    if (document.getElementById("lv-quick-connect")) return;
+    if (!anchor?.parentElement || document.getElementById("lv-quick-connect")) return;
     const btn = document.createElement("button");
     btn.id = "lv-quick-connect";
     btn.type = "button";
-    btn.title = navigator.hid ? "Connect Device via WebHID" : "WebHID requires Chrome / Edge";
-    btn.innerHTML = `<span class="lv-qc-dot"></span><span>${navigator.hid ? "+ PAIR HID" : "CHROME / EDGE"}</span>`;
+    btn.textContent = navigator.hid ? "+ Connect" : "Chrome / Edge";
     btn.addEventListener("click", triggerQuickConnect);
     anchor.insertAdjacentElement("afterend", btn);
   }
 
-  function bindMicroAnimations() {
-    if (window.__omniAnimBound) return;
-    window.__omniAnimBound = true;
+  function syncHome() {
+    const homeHost = document.querySelector(".home-device");
+    const hasAside = !!document.querySelector("aside");
+    const existing = document.getElementById("lv-home");
+    if (!homeHost || hasAside) {
+      if (existing) existing.remove();
+      return;
+    }
 
-    let lastClickAnim = 0;
-    document.addEventListener("click", (e) => {
-      const target = e.target;
-      if (!target || target.closest("#atk-demo-dock") || target.closest("#lv-quick-connect")) return;
+    let home = existing;
+    if (!home) {
+      home = document.createElement("section");
+      home.id = "lv-home";
+      home.innerHTML = `
+        <div class="lv-home-bar">
+          <div>
+            <span class="lv-home-title">Devices</span>
+            <span class="lv-home-sub" id="lv-home-count">0 connected</span>
+          </div>
+          <button type="button" class="lv-btn" id="lv-home-connect">+ Connect USB / WebHID</button>
+        </div>
+        <div id="lv-home-list"></div>
+        <div class="lv-demo-strip">
+          <span class="lv-demo-label">Everglide Demo:</span>
+          <button type="button" class="lv-demo-chip" data-lv-demo="ae61">AE61</button>
+          <button type="button" class="lv-demo-chip" data-lv-demo="ae61-pro">AE61 Pro</button>
+          <button type="button" class="lv-demo-chip" data-lv-demo="ae64">AE64</button>
+          <button type="button" class="lv-demo-chip" data-lv-demo="ae64-pro">AE64 Pro</button>
+          <button type="button" class="lv-demo-chip" data-lv-demo="ae64-max">AE64 Max</button>
+          <button type="button" class="lv-demo-chip" data-lv-demo="ae68">AE68</button>
+          <button type="button" class="lv-demo-chip" data-lv-demo="ae68-pro">AE68 Pro</button>
+          <button type="button" class="lv-demo-chip" data-lv-demo="su66">SU66</button>
+          <button type="button" class="lv-demo-chip" data-lv-demo="su66-max">SU66 Max</button>
+        </div>
+      `;
+      homeHost.insertBefore(home, homeHost.firstChild);
+      home.querySelector("#lv-home-connect")?.addEventListener("click", triggerQuickConnect);
+      home.querySelectorAll("[data-lv-demo]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelector(`#atk-demo-menu [data-demo-id="${btn.getAttribute("data-lv-demo")}"]`)?.click();
+        });
+      });
+    }
 
-      const navItem = target.closest("[class*='menu-item'], .el-menu-item, [class*='card-cover'], [class*='device-card']");
-      if (navItem) {
-        setTimeout(() => {
-          const main = document.querySelector("main, [class*='config-content'], [class*='right-content'], [class*='mouse-config']") || document.getElementById("performance-setting-polling-rate")?.parentElement?.parentElement;
-          if (main) pulseElement(main, "omni-view-enter");
-          document.querySelectorAll("main img, [class*='keyboard'] img, [class*='mouse'] img").forEach((img) => {
-            if (img.clientWidth >= 140) pulseElement(img, "omni-hero-enter");
-          });
-        }, 35);
-      }
+    const realCards = Array.from(homeHost.querySelectorAll('[id^="home-device-card-"]')).filter((el) =>
+      /^home-device-card-\d+$/.test(el.id)
+    );
+    const listEl = home.querySelector("#lv-home-list");
+    const countEl = home.querySelector("#lv-home-count");
+    if (!listEl || !countEl) return;
 
-      const settingHit = target.closest(
-        ".el-segmented__item, .el-radio-button, .el-switch, .ev-extra-card button, [id^='params-setting-'] button, [id^='performance-setting-'] button"
-      );
-      if (settingHit) {
-        const now = performance.now();
-        if (now - lastClickAnim >= 120) {
-          lastClickAnim = now;
-          const card = settingHit.closest(".atk-card, #performance-setting-polling-rate, [id^='params-setting-'], [id^='performance-setting-']");
-          if (card) pulseElement(card, "omni-card-pulse");
-        }
-        const txt = (settingHit.textContent || "").trim();
-        showToast(txt && txt.length <= 24 ? `APPLIED · ${txt}` : "APPLIED");
-      }
-    }, { capture: true, passive: true });
+    const sig = realCards.map((c) => `${c.id}:${(c.textContent || "").trim()}`).join("||");
+    if (listEl.dataset.sig === sig) return;
+    listEl.dataset.sig = sig;
 
-    document.addEventListener("change", (e) => {
-      const inp = e.target;
-      if (!inp || inp.tagName !== "INPUT" || inp.type !== "range") return;
-      const card = inp.closest(".atk-card");
-      if (card) pulseElement(card, "omni-card-pulse");
-      showToast("APPLIED");
-    }, { capture: true, passive: true });
-  }
+    countEl.textContent = `${realCards.length} connected`;
+    listEl.innerHTML = "";
 
-  function buildBrandBadge() {
-    const span = document.createElement("span");
-    span.className = "omni-brand-badge";
-    span.innerHTML = `${LEVIATHAN_ICON_HTML}<span class="omni-word-1">LEVIATHAN</span><span class="omni-word-2">CLIENT</span>`;
-    return span;
+    if (realCards.length === 0) {
+      listEl.className = "";
+      listEl.innerHTML = `<div class="lv-empty">No device connected. Click "+ Connect USB / WebHID" or pick an Everglide Demo below.</div>`;
+      return;
+    }
+
+    listEl.className = "lv-cards";
+    realCards.forEach((rc, idx) => {
+      const imgEl = rc.querySelector("img");
+      const name = (rc.innerText || rc.textContent || "").split(/\n+/).map((s) => s.trim()).filter(Boolean)[0] || `Device ${idx + 1}`;
+      const card = document.createElement("div");
+      card.className = "lv-card";
+      card.innerHTML = `
+        <div class="lv-card-img">${imgEl ? `<img src="${imgEl.getAttribute("src")}" alt="${name}" />` : ""}</div>
+        <div class="lv-card-foot">
+          <span>${name}</span>
+          <span class="lv-card-tag">Open →</span>
+        </div>
+      `;
+      card.addEventListener("click", async () => {
+        (rc.querySelector(".card-cover, [class*='card-cover'], img") || rc).click();
+        rc.click();
+        try {
+          const I = window.__atkInternals;
+          const dev = I?.gm?.deviceHidList?.[idx];
+          if (I && dev) await I.ERa().setDeviceByDeviceHid(dev);
+        } catch (_) {}
+      });
+      listEl.appendChild(card);
+    });
   }
 
   function scrubTextNode(node) {
-    if (!node || !node.nodeValue) return;
+    if (!node?.nodeValue) return;
     const v = node.nodeValue;
     if (!/(ATK\s*(HUB|GEAR|PRO|Cloud|Official|Store|Account|Desktop)|OMNI\s*HUB|desktop\.atk|atkgear\.com)/i.test(v)) return;
     const next = v
@@ -610,95 +808,121 @@
 
   function applyRebrand() {
     injectStyle();
-    bindMicroAnimations();
     if (document.title !== BRAND_NAME) document.title = BRAND_NAME;
 
-    // 1. Replace top-left ATK logo with Leviathan emblem + Pair HID button
-    document.querySelectorAll("header svg, header img, [class*='header'] svg, [class*='header'] img, [class*='logo'] svg, [class*='logo'] img").forEach((el) => {
-      if (el.closest(".omni-brand-badge") || el.dataset.omniReplaced) return;
+    document.querySelectorAll("header svg, header img, [class*='header'] svg, [class*='header'] img").forEach((el) => {
+      if (el.closest(".lv-brand") || el.dataset.omniReplaced) return;
       const rect = el.getBoundingClientRect();
       const src = (el.getAttribute("src") || "").toLowerCase();
       const alt = (el.getAttribute("alt") || "").toLowerCase();
-      const isTopLeft = rect.top >= 0 && rect.top < 72 && rect.left >= 0 && rect.left < 180;
-      const isLogo = isTopLeft && (rect.width >= 55 || src.includes("logo") || src.includes("atk") || alt.includes("atk"));
-      if (isLogo && el.parentElement) {
+      if (rect.top >= 0 && rect.top < 72 && rect.left >= 0 && rect.left < 180 && (rect.width >= 55 || src.includes("logo") || src.includes("atk") || alt.includes("atk"))) {
         el.dataset.omniReplaced = "1";
         el.classList.add("omni-hidden");
-        let badge = el.parentElement.querySelector(".omni-brand-badge");
-        if (!badge) {
-          badge = buildBrandBadge();
+        let badge = el.parentElement?.querySelector(".lv-brand");
+        if (!badge && el.parentElement) {
+          badge = document.createElement("span");
+          badge.className = "lv-brand";
+          badge.innerHTML = `${LEVIATHAN_ICON_HTML}<span>LEVIATHAN</span>`;
           el.parentElement.insertBefore(badge, el);
         }
         ensureQuickConnectButton(badge);
       }
     });
 
-    // 2. Hide ATK Demo Mode monitor-play icon
     const themeSet = document.getElementById("layout-header-theme-set");
-    if (themeSet && themeSet.parentElement) {
+    if (themeSet?.parentElement) {
       let prev = themeSet.previousElementSibling;
       while (prev) {
-        if (!prev.id && !prev.classList.contains("omni-brand-badge") && (prev.tagName.toLowerCase() === "svg" || prev.classList.contains("demo-capsule") || prev.classList.contains("icon"))) {
+        if (!prev.id && !prev.classList.contains("lv-brand") && (prev.tagName === "svg" || prev.classList.contains("demo-capsule") || prev.classList.contains("icon"))) {
           prev.classList.add("omni-hidden");
         }
         prev = prev.previousElementSibling;
       }
     }
 
-    // 3. Hide Recommend/Promo cards ("Close Recommend", "Black Friday", "Learn More") & ATK-only links
-    document.querySelectorAll("a, button, img, .close-btn, .close").forEach((el) => {
-      if (el.classList.contains("omni-hidden") || el.closest(".omni-brand-badge") || el.closest("#atk-demo-dock") || el.id === "lv-quick-connect") return;
-      const tag = el.tagName;
-      if (tag === "IMG") {
+    document.querySelectorAll("a, button, span, img, .close-btn, .close").forEach((el) => {
+      if (el.classList.contains("omni-hidden") || el.closest(".lv-brand") || el.closest("#atk-demo-dock") || el.closest("#lv-home") || el.id === "lv-quick-connect") return;
+      if (el.tagName === "IMG") {
         const src = (el.getAttribute("src") || "").toLowerCase();
-        if (src.includes("discord") || src.includes("banner") || src.includes("promo") || src.includes("desktop-logo") || src.includes("black-friday")) {
-          const box = el.closest("a, [class*='banner'], [class*='discord'], [class*='recommend']") || el;
-          box.classList.add("omni-hidden");
+        if (/discord|banner|promo|desktop-logo|black-friday/.test(src)) {
+          (el.closest("a, [class*='banner'], [class*='discord'], [class*='recommend']") || el).classList.add("omni-hidden");
         }
         return;
       }
-      if (tag === "A") {
+      if (el.tagName === "A") {
         const href = (el.getAttribute("href") || "").toLowerCase();
-        if (href.includes("atkgear.com") || href.includes("atk.pro") || href.includes("discord")) {
-          const box = el.closest("[class*='recommend'], [class*='promo']") || el;
-          box.classList.add("omni-hidden");
+        if (/atkgear\.com|atk\.pro|discord|yuque\.com/.test(href)) {
+          (el.closest("[class*='recommend'], [class*='promo']") || el).classList.add("omni-hidden");
           return;
         }
       }
       const txt = (el.textContent || "").trim();
       if (!txt || txt.length > 64) return;
-      if (
-        /^(Close\s*Recommend|关闭推荐|閉じる)$/i.test(txt) ||
-        /Black\s*Friday|Shop\s*Black\s*Friday/i.test(txt)
-      ) {
+      if (/^(Close\s*Recommend|关闭推荐|閉じる)$/i.test(txt) || /Black\s*Friday/i.test(txt)) {
         let card = el.closest(".ad-card-wrap, [class*='ad-card'], [class*='recommend'], [class*='promo'], .el-carousel") || el.parentElement?.parentElement || el;
-        while (card.parentElement && card.parentElement.children.length === 1 && card.parentElement.tagName === "DIV" && !card.parentElement.id) {
-          card = card.parentElement;
-        }
+        while (card.parentElement?.children.length === 1 && card.parentElement.tagName === "DIV" && !card.parentElement.id) card = card.parentElement;
         card.classList.add("omni-hidden");
         return;
       }
-      if (
-        /^(ATK|OMNI)\s*HUB(\s*Client|\s*Web)?$/i.test(txt) ||
-        /^ATK\s*HUB\s*客户端$/i.test(txt) ||
-        /^ATK\s*(Official|Store|Shop|Website)$/i.test(txt) ||
-        /^JOIN\s+US\s+ON\s+DISCORD$/i.test(txt) ||
-        /^Bug\s+Feedback$/i.test(txt) ||
-        /^问题反馈$/i.test(txt)
-      ) {
-        const target = el.closest("a, button") || el;
-        target.classList.add("omni-hidden");
+      if (/^(ATK|OMNI)\s*HUB(\s*Client|\s*Web)?$/i.test(txt) || /^ATK\s*(Official|Store|Shop|Website)$/i.test(txt) || /^JOIN\s+US\s+ON\s+DISCORD$/i.test(txt) || /^Bug\s+Feedback$/i.test(txt) || /Abnormal\s+mouse\s+sleep/i.test(txt)) {
+        const target = el.closest("a, button, [class*='feedback']") || el.parentElement;
+        if (target && target.tagName !== "ASIDE") target.classList.add("omni-hidden");
       }
     });
 
-    // 4. Scrub remaining ATK HUB / ATK GEAR strings (preserving real ATK device names)
     if (document.body) {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let n;
       while ((n = walker.nextNode())) {
-        if (n.parentElement && n.parentElement.closest("#atk-demo-dock")) continue;
+        if (n.parentElement && (n.parentElement.closest("#atk-demo-dock") || n.parentElement.closest("#lv-home"))) continue;
         scrubTextNode(n);
       }
+    }
+
+    syncHome();
+    syncTriggerSweep();
+  }
+
+  let wasTrigActive = false;
+  let trigSweepTimer = null;
+  function runTriggerSweep() {
+    const rtRoot = document.getElementById("trigger-setting-rapid-trigger");
+    const page = rtRoot?.closest(".hub-feature-outlet__content, .hub-feature-outlet") || document;
+    const area = page.querySelector(".keyboard-area");
+    if (!area) return;
+    const w = Math.max(1, area.clientWidth || 856);
+    area.querySelectorAll(".keyboard-key").forEach((k) => {
+      const delay = Math.min(130, Math.max(0, Math.round((k.offsetLeft / w) * 130)));
+      k.style.setProperty("--lv-col-delay", `${delay}ms`);
+    });
+    area.classList.remove("lv-sweeping");
+    void area.offsetWidth;
+    area.classList.add("lv-sweeping");
+    if (trigSweepTimer) clearTimeout(trigSweepTimer);
+    trigSweepTimer = setTimeout(() => area.classList.remove("lv-sweeping"), 320);
+  }
+
+  function syncTriggerSweep() {
+    const rtRoot = document.getElementById("trigger-setting-rapid-trigger");
+    if (!rtRoot) {
+      wasTrigActive = false;
+      return;
+    }
+    if (!wasTrigActive) {
+      wasTrigActive = true;
+      requestAnimationFrame(runTriggerSweep);
+    }
+    const page = rtRoot.closest(".hub-feature-outlet__content, .hub-feature-outlet");
+    if (page && !page.dataset.lvSweepBound) {
+      page.dataset.lvSweepBound = "1";
+      const onSettingChange = (e) => {
+        if (e.target.closest(".keyboard-area")) return;
+        if (e.target.closest("button, .el-switch, .el-slider, input, [role='switch'], [role='slider']")) {
+          requestAnimationFrame(runTriggerSweep);
+        }
+      };
+      page.addEventListener("click", onSettingChange, true);
+      page.addEventListener("change", onSettingChange, true);
     }
   }
 
@@ -711,16 +935,10 @@
       timer = setTimeout(() => {
         timer = null;
         obs.disconnect();
-        try {
-          applyRebrand();
-        } catch (_) {}
-        if (document.body) {
-          obs.observe(document.body, { childList: true, subtree: true });
-        }
-      }, 320);
+        try { applyRebrand(); } catch (_) {}
+        if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+      }, 300);
     });
-    if (document.body) {
-      obs.observe(document.body, { childList: true, subtree: true });
-    }
+    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   });
 })();

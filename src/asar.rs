@@ -446,10 +446,12 @@ pub fn patch_index_html(html: &[u8]) -> Vec<u8> {
     // Critical: send no Referer so wallpaper.atkgear.com CDN never drops image requests from 127.0.0.1
     if !out.contains("name=\"referrer\"") {
         if let Some(pos) = out.find("<head>") {
-            out.insert_str(
-                pos + "<head>".len(),
-                "\n  <meta name=\"referrer\" content=\"no-referrer\" />\n  <link rel=\"icon\" type=\"image/png\" href=\"./assets/leviathan-icon.png\" />\n  <script src=\"./rebrand.js\"></script>\n  <script src=\"./everglide.js\"></script>",
+            let inject_tags = format!(
+                "\n  <meta name=\"referrer\" content=\"no-referrer\" />\n  <link rel=\"icon\" type=\"image/png\" href=\"./assets/leviathan-icon.png\" />\n  <script src=\"./rebrand.js?v={}\"></script>\n  <script src=\"./everglide.js?v={}\"></script>",
+                crate::drivers::REBRAND_NATIVE_JS.len(),
+                crate::drivers::EVERGLIDE_NATIVE_JS.len()
             );
+            out.insert_str(pos + "<head>".len(), &inject_tags);
         }
     }
     out.into_bytes()

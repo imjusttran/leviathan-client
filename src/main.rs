@@ -986,7 +986,7 @@ mod tests {
         assert!(js.contains("_resolveListPos"));
         assert!(js.contains("_hwPerfCache"));
         assert!(js.contains("_supportsIntervalRt"));
-        assert!(drivers::REBRAND_NATIVE_JS.contains("Leviathan Client"));
+        assert!(drivers::REBRAND_NATIVE_JS.contains("LEVIATHAN"));
         assert!(js.contains("setShakeOptimization"));
         assert!(js.contains("setSystemMode"));
         assert!(js.contains("setStripLight"));
