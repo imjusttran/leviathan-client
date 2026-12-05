@@ -175,6 +175,12 @@ impl AsarArchive {
                 "application/javascript; charset=utf-8",
             ));
         }
+        if clean == "he_drivers.js" {
+            return Some((
+                crate::drivers::HE_DRIVERS_NATIVE_JS.as_bytes().to_vec(),
+                "application/javascript; charset=utf-8",
+            ));
+        }
         if clean == "rebrand.js" {
             return Some((
                 crate::drivers::REBRAND_NATIVE_JS.as_bytes().to_vec(),
@@ -321,12 +327,12 @@ pub fn patch_use_device_module(js: &[u8]) -> Vec<u8> {
     let expose = "window.__atkInternals={gm,pm,cse,XV,qo,No,Xo,Ar,pge,ERa,MW};";
     let mut out = s.replacen(
         "function fge(){gm.registerFilters(pge)}",
-        &format!("function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();gm.registerFilters(pge)}}"),
+        &format!("function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();if(window.__atkRegisterHeDrivers)window.__atkRegisterHeDrivers();gm.registerFilters(pge)}}"),
         1,
     );
     out = out.replacen(
         "if(X()){d(0);",
-        "if(x&&x.__isEverglide){const{data:e}=await x.getDeviceData(void 0,d);return r.setDeviceData(e),d(100),xM.close(),H.value=z.value?.[0]?.menus?.[0]?.component,void(Q.value=!0)}if(X()){d(0);",
+        "if(x&&(x.__isEverglide||x.__heBrand)){const{data:e}=await x.getDeviceData(void 0,d);return r.setDeviceData(e),d(100),xM.close(),H.value=z.value?.[0]?.menus?.[0]?.component,void(Q.value=!0)}if(X()){d(0);",
         1,
     );
     out.push_str(&format!("\n;{expose}\n"));
@@ -447,9 +453,10 @@ pub fn patch_index_html(html: &[u8]) -> Vec<u8> {
     if !out.contains("name=\"referrer\"") {
         if let Some(pos) = out.find("<head>") {
             let inject_tags = format!(
-                "\n  <meta name=\"referrer\" content=\"no-referrer\" />\n  <link rel=\"icon\" type=\"image/png\" href=\"./assets/leviathan-icon.png\" />\n  <script src=\"./rebrand.js?v={}\"></script>\n  <script src=\"./everglide.js?v={}\"></script>",
+                "\n  <meta name=\"referrer\" content=\"no-referrer\" />\n  <link rel=\"icon\" type=\"image/png\" href=\"./assets/leviathan-icon.png\" />\n  <script src=\"./rebrand.js?v={}\"></script>\n  <script src=\"./everglide.js?v={}\"></script>\n  <script src=\"./he_drivers.js?v={}\"></script>",
                 crate::drivers::REBRAND_NATIVE_JS.len(),
-                crate::drivers::EVERGLIDE_NATIVE_JS.len()
+                crate::drivers::EVERGLIDE_NATIVE_JS.len(),
+                crate::drivers::HE_DRIVERS_NATIVE_JS.len()
             );
             out.insert_str(pos + "<head>".len(), &inject_tags);
         }

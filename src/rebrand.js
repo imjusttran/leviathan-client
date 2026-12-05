@@ -737,12 +737,28 @@
           <button type="button" class="lv-demo-chip" data-lv-demo="su66">SU66</button>
           <button type="button" class="lv-demo-chip" data-lv-demo="su66-max">SU66 Max</button>
         </div>
+        <div class="lv-demo-strip">
+          <span class="lv-demo-label">HE Studio Demo:</span>
+          <button type="button" class="lv-demo-chip" data-lv-he="mad60-v1">MAD60 HE</button>
+          <button type="button" class="lv-demo-chip" data-lv-he="mad60-v2">MAD60 HE V2</button>
+          <button type="button" class="lv-demo-chip" data-lv-he="mad68-v1">MAD68 HE</button>
+          <button type="button" class="lv-demo-chip" data-lv-he="mad68-v2">MAD68 HE V2</button>
+          <button type="button" class="lv-demo-chip" data-lv-he="venom-60he">Venom 60HE</button>
+          <button type="button" class="lv-demo-chip" data-lv-he="woot-60v1">Wooting 60HE</button>
+          <button type="button" class="lv-demo-chip" data-lv-he="woot-60v2">Wooting 60HE+ / v2</button>
+          <button type="button" class="lv-demo-chip" data-lv-he="woot-80he">Wooting 80HE</button>
+        </div>
       `;
       homeHost.insertBefore(home, homeHost.firstChild);
       home.querySelector("#lv-home-connect")?.addEventListener("click", triggerQuickConnect);
       home.querySelectorAll("[data-lv-demo]").forEach((btn) => {
         btn.addEventListener("click", () => {
           document.querySelector(`#atk-demo-menu [data-demo-id="${btn.getAttribute("data-lv-demo")}"]`)?.click();
+        });
+      });
+      home.querySelectorAll("[data-lv-he]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          window.__lvLaunchHeDemo?.(btn.getAttribute("data-lv-he"));
         });
       });
     }

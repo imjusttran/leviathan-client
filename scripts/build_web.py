@@ -136,6 +136,7 @@ def patch_index_html(html: str, hashes: dict, build_ver: str) -> str:
         f'\n  <script>window.__LV_BUILD_VER="{build_ver}";</script>'
         f'\n  <script src="./rebrand.js?v={hashes["rebrand.js"]}"></script>'
         f'\n  <script src="./everglide.js?v={hashes["everglide.js"]}"></script>'
+        f'\n  <script src="./he_drivers.js?v={hashes["he_drivers.js"]}"></script>'
     )
     if "__LV_BUILD_VER" not in html:
         html = html.replace("<head>", "<head>" + inject, 1)
@@ -145,12 +146,12 @@ def patch_use_device(js: str) -> str:
     expose = "window.__atkInternals={gm,pm,cse,XV,qo,No,Xo,Ar,pge,ERa,MW};"
     js = js.replace(
         "function fge(){gm.registerFilters(pge)}",
-        f"function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();gm.registerFilters(pge)}}",
+        f"function fge(){{{expose}if(window.__atkRegisterEverglide)window.__atkRegisterEverglide();if(window.__atkRegisterHeDrivers)window.__atkRegisterHeDrivers();gm.registerFilters(pge)}}",
         1,
     )
     js = js.replace(
         "if(X()){d(0);",
-        "if(x&&x.__isEverglide){const{data:e}=await x.getDeviceData(void 0,d);return r.setDeviceData(e),d(100),xM.close(),H.value=z.value?.[0]?.menus?.[0]?.component,void(Q.value=!0)}if(X()){d(0);",
+        "if(x&&(x.__isEverglide||x.__heBrand)){const{data:e}=await x.getDeviceData(void 0,d);return r.setDeviceData(e),d(100),xM.close(),H.value=z.value?.[0]?.menus?.[0]?.component,void(Q.value=!0)}if(X()){d(0);",
         1,
     )
     return js + f"\n;{expose}\n"
@@ -164,6 +165,7 @@ def main():
     hashes = {
         "rebrand.js": file_hash(os.path.join(SRC_DIR, "rebrand.js")),
         "everglide.js": file_hash(os.path.join(SRC_DIR, "everglide.js")),
+        "he_drivers.js": file_hash(os.path.join(SRC_DIR, "he_drivers.js")),
         "leviathan-icon.png": file_hash(os.path.join(ASSETS_DIR, "leviathan-icon.png")),
     }
     build_ver = hashlib.sha256("|".join(hashes.values()).encode("utf-8")).hexdigest()[:12]
@@ -209,7 +211,7 @@ def main():
             count += 1
 
     # Copy native JS drivers & rebrand script
-    for js_name in ("rebrand.js", "everglide.js"):
+    for js_name in ("rebrand.js", "everglide.js", "he_drivers.js"):
         shutil.copy2(os.path.join(SRC_DIR, js_name), os.path.join(DOCS, js_name))
 
     # Copy Leviathan icons (and replace icons/icon.ico + desktop-logo.png + favicon.ico)
