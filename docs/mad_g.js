@@ -304,7 +304,7 @@
   function mountMadGUi() {
     if (document.getElementById("lv-madg-btn")) return;
 
-    const btnCss = "padding:6px 13px;border-radius:9px;border:1px solid rgba(255,255,255,0.18);background:#18181b;color:#f4f4f5;font-size:12px;font-weight:700;letter-spacing:0.03em;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.4);font-family:inherit;";
+    const btnCss = "padding:6px 13px;border-radius:var(--lv-radius-sm,4px);border:1px solid var(--lv-border-strong,rgba(240,238,233,0.24));background:var(--lv-surface,#121418);color:var(--lv-ink,#f0eee9);font-size:12px;font-weight:700;letter-spacing:0.03em;cursor:pointer;font-family:inherit;";
     const openBtn = el("button", btnCss, "MAD G");
     openBtn.id = "lv-madg-btn";
     openBtn.type = "button";
@@ -325,23 +325,28 @@
       document.body.appendChild(wrap);
     }
 
-    const overlay = el("div", "position:fixed;inset:0;z-index:2147483620;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.68);backdrop-filter:blur(6px);padding:16px;box-sizing:border-box;font-family:inherit;");
-    const panel = el("div", "width:min(680px,100%);max-height:90vh;overflow:auto;background:#111113;border:1px solid rgba(255,255,255,0.14);border-radius:10px;color:#f4f4f5;padding:18px;box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;");
+    const overlay = el("div", "position:fixed;inset:0;z-index:2147483620;display:none;align-items:center;justify-content:center;background:rgba(5,6,8,0.78);padding:14px;box-sizing:border-box;font-family:inherit;");
+    const panel = el("div", "width:min(700px,100%);max-height:92vh;overflow:auto;background:var(--lv-surface,#121418);border:1px solid var(--lv-border-strong,rgba(240,238,233,0.22));border-radius:8px;color:var(--lv-ink,#f0eee9);padding:20px;box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;font-variant-numeric:tabular-nums;");
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
 
     let client = null;
     let state = makeDemoState();
     let statusText = "Chưa kết nối chuột thật — đang xem chế độ Demo.";
+    let statusKind = "idle";
     let isBusy = false;
 
     const btnStyle = (active, disabled = false) =>
-      `padding:6px 10px;border-radius:4px;border:1px solid ${active ? "#fafafa" : "rgba(255,255,255,0.16)"};background:${active ? "#fafafa" : "transparent"};color:${active ? "#09090b" : "#f4f4f5"};font-size:12px;font-weight:700;cursor:${disabled ? "not-allowed" : "pointer"};opacity:${disabled ? "0.35" : "1"};font-family:inherit;`;
+      `padding:6px 11px;border-radius:var(--lv-radius-sm,4px);border:1px solid ${active ? "var(--lv-accent,#e8a33a)" : "var(--lv-border-strong,rgba(240,238,233,0.2))"};background:${active ? "var(--lv-accent,#e8a33a)" : "var(--lv-surface-2,#191c22)"};color:${active ? "var(--lv-accent-fg,#111214)" : "var(--lv-ink,#f0eee9)"};font-size:12px;font-weight:700;cursor:${disabled ? "not-allowed" : "pointer"};opacity:${disabled ? "0.35" : "1"};font-family:inherit;`;
 
-    const setStatus = (msg) => {
+    const setStatus = (msg, kind = "idle") => {
       statusText = msg;
+      statusKind = kind;
       const st = panel.querySelector("#lv-madg-status");
-      if (st) st.textContent = msg;
+      if (st) {
+        st.textContent = msg;
+        st.style.borderColor = kind === "err" ? "var(--lv-err,#e05a5a)" : kind === "ok" ? "var(--lv-ok,#3fbf7f)" : "var(--lv-border,rgba(240,238,233,0.09))";
+      }
     };
 
     const runAction = async (label, fn) => {
@@ -349,9 +354,9 @@
       isBusy = true;
       try {
         await fn();
-        setStatus(label);
+        setStatus(label, "ok");
       } catch (err) {
-        setStatus(`Lỗi: ${err?.message || err}`);
+        setStatus(`Lỗi: ${err?.message || err}`, "err");
       } finally {
         isBusy = false;
         render();
@@ -449,7 +454,8 @@
       panel.appendChild(hdr);
 
       // Status line
-      const statusEl = el("div", "font-size:12px;color:rgba(255,255,255,0.75);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:5px;padding:7px 10px;", statusText);
+      const statusBorder = statusKind === "err" ? "var(--lv-err,#e05a5a)" : statusKind === "ok" ? "var(--lv-ok,#3fbf7f)" : "var(--lv-border,rgba(240,238,233,0.09))";
+      const statusEl = el("div", `font-size:12px;color:var(--lv-ink,#f0eee9);background:var(--lv-surface-2,#191c22);border:1px solid ${statusBorder};border-radius:5px;padding:7px 11px;`, statusText);
       statusEl.id = "lv-madg-status";
       panel.appendChild(statusEl);
 
@@ -640,13 +646,18 @@
       panel.appendChild(optSec);
     }
 
-    openBtn.addEventListener("click", () => {
+    const openModal = () => {
       overlay.style.display = "flex";
       render();
       autoDetect();
-    });
+    };
+    window.__lvOpenMadG = openModal;
+    openBtn.addEventListener("click", openModal);
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay) overlay.style.display = "none";
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && overlay.style.display === "flex") overlay.style.display = "none";
     });
     render();
   }

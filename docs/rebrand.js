@@ -92,41 +92,60 @@
     style.id = "leviathan-rebrand-style";
     style.textContent = `
       :root, html.dark {
-        --el-color-primary: #f4f4f5 !important;
-        --el-color-primary-light-3: #d4d4d8 !important;
-        --el-color-primary-light-5: #a1a1aa !important;
-        --el-color-primary-dark-2: #ffffff !important;
-        --color-primary: #f4f4f5 !important;
-        --lv-bg: #0c0c0e;
-        --lv-surface: #141417;
-        --lv-surface-2: #1c1c21;
-        --lv-ink: #f4f4f5;
-        --lv-muted: #8e8e98;
-        --lv-border: rgba(255, 255, 255, 0.11);
-        --lv-border-strong: rgba(255, 255, 255, 0.28);
-        --lv-inv-bg: #f4f4f5;
-        --lv-inv-fg: #0c0c0e;
+        --el-color-primary: #e8a33a !important;
+        --el-color-primary-light-3: #efb760 !important;
+        --el-color-primary-light-5: #f5cd8c !important;
+        --el-color-primary-dark-2: #c98622 !important;
+        --color-primary: #e8a33a !important;
+        --lv-bg: #0b0c0e;
+        --lv-surface: #121418;
+        --lv-surface-2: #191c22;
+        --lv-ink: #f0eee9;
+        --lv-muted: #92969f;
+        --lv-accent: #e8a33a;
+        --lv-accent-fg: #111214;
+        --lv-ok: #3fbf7f;
+        --lv-err: #e05a5a;
+        --lv-border: rgba(240, 238, 233, 0.09);
+        --lv-border-strong: rgba(240, 238, 233, 0.24);
+        --lv-inv-bg: #f0eee9;
+        --lv-inv-fg: #0b0c0e;
+        --lv-radius: 6px;
+        --lv-radius-sm: 4px;
       }
       html:not(.dark) {
-        --el-color-primary: #18181b !important;
-        --el-color-primary-light-3: #3f3f46 !important;
-        --el-color-primary-light-5: #71717a !important;
-        --el-color-primary-dark-2: #09090b !important;
-        --color-primary: #18181b !important;
-        --lv-bg: #f4f4f2;
-        --lv-surface: #ffffff;
-        --lv-surface-2: #ecece9;
-        --lv-ink: #18181b;
-        --lv-muted: #71717a;
-        --lv-border: rgba(0, 0, 0, 0.1);
-        --lv-border-strong: rgba(0, 0, 0, 0.28);
-        --lv-inv-bg: #18181b;
-        --lv-inv-fg: #ffffff;
+        --el-color-primary: #b86b0f !important;
+        --el-color-primary-light-3: #cc8631 !important;
+        --el-color-primary-light-5: #dba562 !important;
+        --el-color-primary-dark-2: #925409 !important;
+        --color-primary: #b86b0f !important;
+        --lv-bg: #f3f1ec;
+        --lv-surface: #fbfaf7;
+        --lv-surface-2: #e9e6df;
+        --lv-ink: #161614;
+        --lv-muted: #66645e;
+        --lv-accent: #b86b0f;
+        --lv-accent-fg: #ffffff;
+        --lv-ok: #1f8a52;
+        --lv-err: #c03939;
+        --lv-border: rgba(22, 22, 20, 0.10);
+        --lv-border-strong: rgba(22, 22, 20, 0.26);
+        --lv-inv-bg: #161614;
+        --lv-inv-fg: #fbfaf7;
+        --lv-radius: 6px;
+        --lv-radius-sm: 4px;
       }
 
+      *, *::before, *::after { box-sizing: border-box; }
       body {
         background: var(--lv-bg) !important;
         color: var(--lv-ink) !important;
+        font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif !important;
+        font-variant-numeric: tabular-nums;
+      }
+      :focus-visible {
+        outline: 2px solid var(--lv-accent) !important;
+        outline-offset: 2px !important;
       }
 
       /* Hide ATK-only clutter & promo banners */
@@ -151,48 +170,62 @@
         display: none !important;
       }
 
-      /* Compact Top Header */
+      /* Top Studio Bar */
       header,
       [class*="layout-header"] {
         background: var(--lv-surface) !important;
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
         border-bottom: 1px solid var(--lv-border) !important;
-        height: 48px !important;
-        padding: 0 18px !important;
+        height: 52px !important;
+        padding: 0 16px !important;
       }
 
       .lv-brand {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
-        padding-right: 12px;
+        gap: 9px;
+        padding-right: 14px;
         border-right: 1px solid var(--lv-border);
         font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.08em;
+        font-weight: 800;
+        letter-spacing: 0.12em;
         color: var(--lv-ink);
         user-select: none;
+        white-space: nowrap;
       }
 
-      #lv-quick-connect {
+      #lv-quick-connect,
+      #lv-hdr-madg {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        margin: 0 10px;
-        padding: 4px 10px;
-        border-radius: 4px;
-        border: 1px solid var(--lv-border-strong);
-        background: var(--lv-inv-bg);
-        color: var(--lv-inv-fg);
+        margin-left: 8px;
+        padding: 5px 11px;
+        border-radius: var(--lv-radius-sm);
         font-size: 11.5px;
-        font-weight: 600;
+        font-weight: 700;
+        letter-spacing: 0.02em;
         cursor: pointer;
         white-space: nowrap;
         flex-shrink: 0;
-        transition: opacity 0.12s ease;
+        transition: opacity 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
       }
-      #lv-quick-connect:hover { opacity: 0.86; }
+      #lv-quick-connect {
+        border: 1px solid var(--lv-accent);
+        background: var(--lv-accent);
+        color: var(--lv-accent-fg);
+      }
+      #lv-quick-connect:hover { opacity: 0.9; }
+      #lv-hdr-madg {
+        border: 1px solid var(--lv-border-strong);
+        background: var(--lv-surface-2);
+        color: var(--lv-ink);
+      }
+      #lv-hdr-madg:hover {
+        border-color: var(--lv-accent);
+        color: var(--lv-accent);
+      }
 
       /* Horizontal Studio Sub-Nav (replaces vertical ATK sidebar) */
       .hub-route-transition-host,
@@ -285,15 +318,16 @@
       }
       aside [class*="menu-item"],
       aside .el-menu-item {
-        height: 32px !important;
-        line-height: 32px !important;
-        padding: 0 10px !important;
-        border-radius: 4px !important;
+        height: 34px !important;
+        line-height: 34px !important;
+        padding: 0 12px !important;
+        border-radius: var(--lv-radius-sm) !important;
         border: 1px solid transparent !important;
         width: auto !important;
         color: var(--lv-muted) !important;
         background: transparent !important;
-        transition: background-color 0.1s ease, color 0.1s ease !important;
+        font-weight: 600 !important;
+        transition: background-color 0.1s ease, color 0.1s ease, box-shadow 0.1s ease !important;
       }
       aside [class*="menu-item"]:hover,
       aside .el-menu-item:hover {
@@ -304,7 +338,8 @@
       aside [class*="menu-item"].is-active,
       aside .el-menu-item.is-active {
         background: var(--lv-surface-2) !important;
-        border-color: var(--lv-border-strong) !important;
+        border-color: var(--lv-border) !important;
+        box-shadow: inset 0 -2px 0 var(--lv-accent) !important;
         color: var(--lv-ink) !important;
       }
       aside [class*="menu-item"].active *,
@@ -314,48 +349,89 @@
         color: var(--lv-ink) !important;
       }
 
-      /* Streamlined Functional Home Screen */
+      /* Precision Console Home Screen */
       #lv-home {
         width: 100%;
-        max-width: 1120px;
+        max-width: 1160px;
         margin: 0 auto;
-        padding: 28px 24px 48px;
+        padding: 28px 20px 56px;
         display: flex;
         flex-direction: column;
-        gap: 22px;
+        gap: 24px;
+        min-width: 0;
       }
       .lv-home-bar {
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
-        gap: 12px;
-        padding-bottom: 14px;
+        gap: 14px;
+        padding-bottom: 16px;
         border-bottom: 1px solid var(--lv-border);
       }
-      .lv-home-title {
-        font-size: 18px;
+      .lv-home-eyebrow {
+        font-size: 10.5px;
         font-weight: 700;
-        margin: 0;
-        letter-spacing: -0.01em;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--lv-accent);
+        margin-bottom: 4px;
       }
-      .lv-home-sub {
+      .lv-home-title {
+        font-size: 24px;
+        font-weight: 800;
+        margin: 0;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+      .lv-home-meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
         font-size: 12px;
         color: var(--lv-muted);
-        margin-left: 10px;
+        margin-top: 6px;
+      }
+      .lv-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--lv-muted);
+        display: inline-block;
+      }
+      .lv-status-dot.is-on { background: var(--lv-ok); }
+      .lv-home-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
       }
       .lv-btn {
-        padding: 7px 14px;
-        border-radius: 4px;
-        border: 1px solid var(--lv-border-strong);
-        background: var(--lv-inv-bg);
-        color: var(--lv-inv-fg);
+        padding: 8px 14px;
+        border-radius: var(--lv-radius-sm);
+        border: 1px solid var(--lv-accent);
+        background: var(--lv-accent);
+        color: var(--lv-accent-fg);
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 700;
         cursor: pointer;
         transition: opacity 0.12s ease;
       }
-      .lv-btn:hover { opacity: 0.86; }
+      .lv-btn:hover { opacity: 0.9; }
+      .lv-btn-secondary {
+        padding: 8px 14px;
+        border-radius: var(--lv-radius-sm);
+        border: 1px solid var(--lv-border-strong);
+        background: var(--lv-surface);
+        color: var(--lv-ink);
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: border-color 0.12s ease, background-color 0.12s ease;
+      }
+      .lv-btn-secondary:hover {
+        border-color: var(--lv-accent);
+        background: var(--lv-surface-2);
+      }
       .lv-cards {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -364,16 +440,17 @@
       .lv-card {
         background: var(--lv-surface);
         border: 1px solid var(--lv-border);
-        border-radius: 6px;
+        border-radius: var(--lv-radius);
         padding: 14px;
         display: flex;
         flex-direction: column;
         gap: 10px;
         cursor: pointer;
+        min-width: 0;
         transition: border-color 0.12s ease, background-color 0.12s ease;
       }
       .lv-card:hover {
-        border-color: var(--lv-border-strong);
+        border-color: var(--lv-accent);
         background: var(--lv-surface-2);
       }
       .lv-card-img {
@@ -393,49 +470,90 @@
         justify-content: space-between;
         gap: 8px;
         font-size: 13px;
-        font-weight: 600;
+        font-weight: 700;
       }
       .lv-card-tag {
-        font-size: 10.5px;
-        color: var(--lv-muted);
-        font-weight: 600;
+        font-size: 11px;
+        color: var(--lv-accent);
+        font-weight: 700;
       }
       .lv-empty {
         border: 1px dashed var(--lv-border-strong);
-        border-radius: 6px;
-        padding: 32px 20px;
-        text-align: center;
+        border-radius: var(--lv-radius);
+        padding: 26px 18px;
+        background: var(--lv-surface);
         font-size: 12.5px;
         color: var(--lv-muted);
-      }
-      .lv-demo-strip {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 6px;
-        padding-top: 12px;
-        border-top: 1px solid var(--lv-border);
+        justify-content: space-between;
+        gap: 12px;
       }
-      .lv-demo-label {
-        font-size: 11px;
-        font-weight: 600;
+      .lv-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .lv-section-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .lv-section-title {
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
         color: var(--lv-muted);
-        margin-right: 6px;
       }
-      .lv-demo-chip {
-        padding: 5px 10px;
-        border-radius: 4px;
+      .lv-section-count {
+        font-size: 11px;
+        color: var(--lv-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .lv-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+        gap: 8px;
+      }
+      .lv-tile {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+        padding: 11px 12px;
+        border-radius: var(--lv-radius);
         border: 1px solid var(--lv-border);
         background: var(--lv-surface);
         color: var(--lv-ink);
-        font-size: 11.5px;
-        font-weight: 600;
         cursor: pointer;
+        text-align: left;
+        min-width: 0;
         transition: border-color 0.12s ease, background-color 0.12s ease;
       }
-      .lv-demo-chip:hover {
-        border-color: var(--lv-border-strong);
+      .lv-tile:hover {
+        border-color: var(--lv-accent);
         background: var(--lv-surface-2);
+      }
+      .lv-tile-name {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--lv-ink);
+      }
+      .lv-tile-sub {
+        font-size: 11px;
+        color: var(--lv-muted);
+      }
+      .lv-tile-feature {
+        border-color: var(--lv-border-strong);
+        grid-column: span 2;
+      }
+      @media (max-width: 520px) {
+        .lv-tile-feature { grid-column: span 1; }
+        #lv-home { padding: 18px 14px 40px; }
+        .lv-home-title { font-size: 20px; }
       }
 
       /* Clean Flat Settings Cards & Controls */
@@ -464,28 +582,28 @@
       #performance-setting-polling-rate .is-active,
       .el-button--primary,
       .el-switch.is-checked .el-switch__core {
-        background: var(--lv-inv-bg) !important;
-        border-color: var(--lv-inv-bg) !important;
+        background: var(--lv-accent) !important;
+        border-color: var(--lv-accent) !important;
         box-shadow: none !important;
-        color: var(--lv-inv-fg) !important;
-        border-radius: 4px !important;
+        color: var(--lv-accent-fg) !important;
+        border-radius: var(--lv-radius-sm) !important;
       }
       .el-segmented__item.is-selected,
       .el-segmented__item.is-selected .el-segmented__item-label {
-        color: var(--lv-inv-fg) !important;
-        font-weight: 600 !important;
+        color: var(--lv-accent-fg) !important;
+        font-weight: 700 !important;
       }
       .el-switch.is-checked .el-switch__core .el-switch__action {
-        background: var(--lv-inv-fg) !important;
+        background: var(--lv-accent-fg) !important;
       }
 
       .el-slider__runway { height: 3px !important; background: var(--lv-border-strong) !important; }
-      .el-slider__bar { height: 3px !important; background: var(--lv-ink) !important; }
+      .el-slider__bar { height: 3px !important; background: var(--lv-accent) !important; }
       .el-slider__button {
         width: 12px !important;
         height: 12px !important;
         border-radius: 50% !important;
-        border: 2px solid var(--lv-ink) !important;
+        border: 2px solid var(--lv-accent) !important;
         background: var(--lv-surface) !important;
         box-shadow: none !important;
       }
@@ -701,6 +819,15 @@
     btn.textContent = navigator.hid ? "+ Connect" : "Chrome / Edge";
     btn.addEventListener("click", triggerQuickConnect);
     anchor.insertAdjacentElement("afterend", btn);
+
+    if (!document.getElementById("lv-hdr-madg")) {
+      const mg = document.createElement("button");
+      mg.id = "lv-hdr-madg";
+      mg.type = "button";
+      mg.textContent = "MAD G";
+      mg.addEventListener("click", () => window.__lvOpenMadG?.());
+      btn.insertAdjacentElement("afterend", mg);
+    }
   }
 
   function syncHome() {
@@ -719,38 +846,73 @@
       home.innerHTML = `
         <div class="lv-home-bar">
           <div>
-            <span class="lv-home-title">Devices</span>
-            <span class="lv-home-sub" id="lv-home-count">0 connected</span>
+            <div class="lv-home-eyebrow">Leviathan Studio</div>
+            <h1 class="lv-home-title">Hardware Console</h1>
+            <div class="lv-home-meta">
+              <span class="lv-status-dot" id="lv-home-dot"></span>
+              <span id="lv-home-count">0 connected</span>
+            </div>
           </div>
-          <button type="button" class="lv-btn" id="lv-home-connect">+ Connect USB / WebHID</button>
+          <div class="lv-home-actions">
+            <button type="button" class="lv-btn-secondary" id="lv-home-madg">MAD G Mouse</button>
+            <button type="button" class="lv-btn" id="lv-home-connect">+ Connect USB / WebHID</button>
+          </div>
         </div>
+
         <div id="lv-home-list"></div>
-        <div class="lv-demo-strip">
-          <span class="lv-demo-label">Everglide Demo:</span>
-          <button type="button" class="lv-demo-chip" data-lv-demo="ae61">AE61</button>
-          <button type="button" class="lv-demo-chip" data-lv-demo="ae61-pro">AE61 Pro</button>
-          <button type="button" class="lv-demo-chip" data-lv-demo="ae64">AE64</button>
-          <button type="button" class="lv-demo-chip" data-lv-demo="ae64-pro">AE64 Pro</button>
-          <button type="button" class="lv-demo-chip" data-lv-demo="ae64-max">AE64 Max</button>
-          <button type="button" class="lv-demo-chip" data-lv-demo="ae68">AE68</button>
-          <button type="button" class="lv-demo-chip" data-lv-demo="ae68-pro">AE68 Pro</button>
-          <button type="button" class="lv-demo-chip" data-lv-demo="su66">SU66</button>
-          <button type="button" class="lv-demo-chip" data-lv-demo="su66-max">SU66 Max</button>
+
+        <div class="lv-section">
+          <div class="lv-section-hdr">
+            <span class="lv-section-title">Wireless Mice · WebHID</span>
+            <span class="lv-section-count">VID 0x373B · 9B Feature Report</span>
+          </div>
+          <div class="lv-grid">
+            <button type="button" class="lv-tile lv-tile-feature" id="lv-tile-madg">
+              <span class="lv-tile-name">MADLIONS MAD G / Pro</span>
+              <span class="lv-tile-sub">Wired USB, 1K &amp; 8K Dongle · PAW3395 · DPI, LOD, Debounce</span>
+            </button>
+          </div>
         </div>
-        <div class="lv-demo-strip">
-          <span class="lv-demo-label">HE Studio Demo:</span>
-          <button type="button" class="lv-demo-chip" data-lv-he="mad60-v1">MAD60 HE</button>
-          <button type="button" class="lv-demo-chip" data-lv-he="mad60-v2">MAD60 HE V2</button>
-          <button type="button" class="lv-demo-chip" data-lv-he="mad68-v1">MAD68 HE</button>
-          <button type="button" class="lv-demo-chip" data-lv-he="mad68-v2">MAD68 HE V2</button>
-          <button type="button" class="lv-demo-chip" data-lv-he="venom-60he">Venom 60HE</button>
-          <button type="button" class="lv-demo-chip" data-lv-he="woot-60v1">Wooting 60HE</button>
-          <button type="button" class="lv-demo-chip" data-lv-he="woot-60v2">Wooting 60HE+ / v2</button>
-          <button type="button" class="lv-demo-chip" data-lv-he="woot-80he">Wooting 80HE</button>
+
+        <div class="lv-section">
+          <div class="lv-section-hdr">
+            <span class="lv-section-title">Everglide Magnetic Keyboards</span>
+            <span class="lv-section-count">9 presets</span>
+          </div>
+          <div class="lv-grid">
+            <button type="button" class="lv-tile" data-lv-demo="ae61"><span class="lv-tile-name">AE61</span><span class="lv-tile-sub">60% · 61 keys</span></button>
+            <button type="button" class="lv-tile" data-lv-demo="ae61-pro"><span class="lv-tile-name">AE61 Pro</span><span class="lv-tile-sub">60% · 61 keys</span></button>
+            <button type="button" class="lv-tile" data-lv-demo="ae64"><span class="lv-tile-name">AE64</span><span class="lv-tile-sub">60% Arrows · 64 keys</span></button>
+            <button type="button" class="lv-tile" data-lv-demo="ae64-pro"><span class="lv-tile-name">AE64 Pro</span><span class="lv-tile-sub">60% Arrows · 64 keys</span></button>
+            <button type="button" class="lv-tile" data-lv-demo="ae64-max"><span class="lv-tile-name">AE64 Max</span><span class="lv-tile-sub">60% Arrows · 64 keys</span></button>
+            <button type="button" class="lv-tile" data-lv-demo="ae68"><span class="lv-tile-name">AE68</span><span class="lv-tile-sub">65% · 68 keys</span></button>
+            <button type="button" class="lv-tile" data-lv-demo="ae68-pro"><span class="lv-tile-name">AE68 Pro</span><span class="lv-tile-sub">65% · 68 keys</span></button>
+            <button type="button" class="lv-tile" data-lv-demo="su66"><span class="lv-tile-name">SU66</span><span class="lv-tile-sub">Split Space · 66 keys</span></button>
+            <button type="button" class="lv-tile" data-lv-demo="su66-max"><span class="lv-tile-name">SU66 Max</span><span class="lv-tile-sub">Split Space · 66 keys</span></button>
+          </div>
+        </div>
+
+        <div class="lv-section">
+          <div class="lv-section-hdr">
+            <span class="lv-section-title">Hall-Effect Keyboards · Demo</span>
+            <span class="lv-section-count">8 presets</span>
+          </div>
+          <div class="lv-grid">
+            <button type="button" class="lv-tile" data-lv-he="mad60-v1"><span class="lv-tile-name">MAD60 HE</span><span class="lv-tile-sub">60% · V1</span></button>
+            <button type="button" class="lv-tile" data-lv-he="mad60-v2"><span class="lv-tile-name">MAD60 HE V2</span><span class="lv-tile-sub">60% · V2</span></button>
+            <button type="button" class="lv-tile" data-lv-he="mad68-v1"><span class="lv-tile-name">MAD68 HE</span><span class="lv-tile-sub">65% · V1</span></button>
+            <button type="button" class="lv-tile" data-lv-he="mad68-v2"><span class="lv-tile-name">MAD68 HE V2</span><span class="lv-tile-sub">65% · V2</span></button>
+            <button type="button" class="lv-tile" data-lv-he="venom-60he"><span class="lv-tile-name">Venom 60HE</span><span class="lv-tile-sub">60% · HE</span></button>
+            <button type="button" class="lv-tile" data-lv-he="woot-60v1"><span class="lv-tile-name">Wooting 60HE</span><span class="lv-tile-sub">60% · v1</span></button>
+            <button type="button" class="lv-tile" data-lv-he="woot-60v2"><span class="lv-tile-name">Wooting 60HE+ / v2</span><span class="lv-tile-sub">60% · ARM</span></button>
+            <button type="button" class="lv-tile" data-lv-he="woot-80he"><span class="lv-tile-name">Wooting 80HE</span><span class="lv-tile-sub">80% · 84 keys</span></button>
+          </div>
         </div>
       `;
       homeHost.insertBefore(home, homeHost.firstChild);
       home.querySelector("#lv-home-connect")?.addEventListener("click", triggerQuickConnect);
+      home.querySelector("#lv-home-madg")?.addEventListener("click", () => window.__lvOpenMadG?.());
+      home.querySelector("#lv-tile-madg")?.addEventListener("click", () => window.__lvOpenMadG?.());
       home.querySelectorAll("[data-lv-demo]").forEach((btn) => {
         btn.addEventListener("click", () => {
           document.querySelector(`#atk-demo-menu [data-demo-id="${btn.getAttribute("data-lv-demo")}"]`)?.click();
@@ -768,6 +930,7 @@
     );
     const listEl = home.querySelector("#lv-home-list");
     const countEl = home.querySelector("#lv-home-count");
+    const dotEl = home.querySelector("#lv-home-dot");
     if (!listEl || !countEl) return;
 
     const sig = realCards.map((c) => `${c.id}:${(c.textContent || "").trim()}`).join("||");
@@ -775,11 +938,12 @@
     listEl.dataset.sig = sig;
 
     countEl.textContent = `${realCards.length} connected`;
+    if (dotEl) dotEl.classList.toggle("is-on", realCards.length > 0);
     listEl.innerHTML = "";
 
     if (realCards.length === 0) {
       listEl.className = "";
-      listEl.innerHTML = `<div class="lv-empty">No device connected. Click "+ Connect USB / WebHID" or pick an Everglide Demo below.</div>`;
+      listEl.innerHTML = `<div class="lv-empty"><span>No USB device paired yet. Connect via WebHID or open a hardware preset below.</span></div>`;
       return;
     }
 
@@ -793,7 +957,7 @@
         <div class="lv-card-img">${imgEl ? `<img src="${imgEl.getAttribute("src")}" alt="${name}" />` : ""}</div>
         <div class="lv-card-foot">
           <span>${name}</span>
-          <span class="lv-card-tag">Open →</span>
+          <span class="lv-card-tag">Configure →</span>
         </div>
       `;
       card.addEventListener("click", async () => {

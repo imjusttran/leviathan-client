@@ -796,9 +796,9 @@
       btns.forEach(({ el, val }) => {
         const active = val === cur;
         el.setAttribute("aria-pressed", active ? "true" : "false");
-        el.style.background = active ? "var(--lv-inv-bg, #fafafa)" : "transparent";
-        el.style.color = active ? "var(--lv-inv-fg, #09090b)" : "var(--lv-ink, #fafafa)";
-        el.style.borderColor = active ? "var(--lv-ink, #fafafa)" : "var(--lv-hairline, rgba(255,255,255,0.16))";
+        el.style.background = active ? "var(--lv-accent, #e8a33a)" : "transparent";
+        el.style.color = active ? "var(--lv-accent-fg, #111214)" : "var(--lv-ink, #f0eee9)";
+        el.style.borderColor = active ? "var(--lv-accent, #e8a33a)" : "var(--lv-border-strong, rgba(240,238,233,0.2))";
       });
     };
     for (const opt of options) {
@@ -818,7 +818,7 @@
     card.appendChild(row);
     if (desc) {
       const d = document.createElement("div");
-      d.style.cssText = "font-size:12px;line-height:1.45;color:var(--color-text-primary-55,rgba(255,255,255,0.58));";
+      d.style.cssText = "font-size:12px;line-height:1.45;color:var(--lv-muted,#92969f);";
       d.textContent = desc;
       card.appendChild(d);
     }
