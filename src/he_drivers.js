@@ -145,6 +145,64 @@
 
   const isValidMm = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
+  function getHeCapabilities(brand, pid, name) {
+    const n = String(name || "").toLowerCase();
+    if (brand === "wooting") {
+      const is80 = n.includes("80he") || n.includes("80 he") || [0x1400, 0x1401, 0x1402].includes(pid);
+      const isV2 = n.includes("v2") || [0x1330, 0x1331, 0x1332].includes(pid);
+      const isArm = is80 || isV2 || n.includes("60he+") || [0x1320, 0x1321, 0x1322].includes(pid);
+      return {
+        brand: "wooting",
+        hasRgb: true,
+        hasLightBar: is80,
+        hasTachyon: true,
+        hasDynamicLight: false,
+        isArm,
+        pollingRates: is80 || isV2 ? [1000, 2000, 4000, 8000] : [1000],
+        maxPollingRate: is80 || isV2 ? 8000 : 1000,
+        label: is80 ? "Wooting 80HE" : isV2 ? "Wooting 60HE v2" : isArm ? "Wooting 60HE+" : "Wooting 60HE",
+      };
+    }
+    if (brand === "venom") {
+      return {
+        brand: "venom",
+        hasRgb: true,
+        hasLightBar: false,
+        hasTachyon: false,
+        hasDynamicLight: true,
+        isArm: true,
+        pollingRates: [1000, 2000, 4000, 8000],
+        maxPollingRate: 8000,
+        label: "Venom 60HE",
+      };
+    }
+    // MAD60 / MAD68 HE: 0x1053 (MAD60 HE) and 0x1057 (MAD68 HE) are non-RGB base revisions
+    const nonRgb = pid === 0x1053 || pid === 0x1057;
+    return {
+      brand: "mad",
+      hasRgb: !nonRgb,
+      hasLightBar: false,
+      hasTachyon: false,
+      hasDynamicLight: false,
+      isArm: true,
+      pollingRates: [1000, 2000, 4000, 8000],
+      maxPollingRate: 8000,
+      label: n.includes("68") ? "MAD68 HE" : "MAD60 HE",
+    };
+  }
+
+  function getFeatureReportSize(device, reportId, fallbackSize) {
+    const cols = Array.isArray(device?.collections) ? device.collections : [];
+    for (const c of cols) {
+      const rep = Array.isArray(c.featureReports) ? c.featureReports.find((r) => r.reportId === reportId) || c.featureReports[0] : null;
+      if (!rep) continue;
+      const bits = (rep.items || []).reduce((sum, it) => sum + (it.reportSize || 0) * (it.reportCount || 0), 0);
+      const bytes = Math.ceil(bits / 8);
+      if (bytes >= 1 && bytes <= 128) return bytes;
+    }
+    return fallbackSize;
+  }
+
   function buildHeControllerClass(I, brand) {
     const cacheKey = `__AtkHeCtrl_${brand}`;
     if (window[cacheKey]) return window[cacheKey];
@@ -162,6 +220,15 @@
         this._calibrating = false;
         this._rows = this._custom?.row || 5;
         this._cols = this._custom?.col || 14;
+        const pid = device?.productId ?? 0;
+        const name = this._custom?.name || device?.productName || "";
+        this._caps = getHeCapabilities(brand, pid, name);
+        this._heExtras = {
+          tachyon: false,
+          dynamicLight: false,
+          lightBarMode: 1,
+          reportRate: this._caps.maxPollingRate,
+        };
       }
 
       isConnected() {
@@ -190,7 +257,10 @@
         if (!this._isReal || typeof this._hidDevice.sendFeatureReport !== "function") return Promise.resolve();
         const run = async () => {
           if (!this._hidDevice.opened) await this._hidDevice.open();
-          await this._hidDevice.sendFeatureReport(reportId, new Uint8Array(payload));
+          const sz = getFeatureReportSize(this._hidDevice, reportId, payload.length);
+          const pkt = new Uint8Array(Math.max(sz, payload.length));
+          pkt.set(payload.slice(0, pkt.length));
+          await this._hidDevice.sendFeatureReport(reportId, pkt.subarray(0, sz));
         };
         const p = this._hidQueue.then(run, run);
         this._hidQueue = p.catch(() => {});
@@ -211,6 +281,8 @@
           const devName = custom?.name || this._hidDevice?.productName || "HE Keyboard";
           const pid = this._hidDevice?.productId ?? this.device?.productId;
           const layout = inferHeLayout(devName, pid, custom);
+          this._caps = getHeCapabilities(brand, pid, devName);
+          this._heExtras.reportRate = this._caps.maxPollingRate;
           const keyActions = buildKeyActions(summary, layout);
           const rows = keyActions[0].length;
           const cols = layout === "80he" ? 21 : layout === "68" ? 15 : 14;
@@ -221,6 +293,13 @@
           summary.deviceConfig.row = rows;
           summary.deviceConfig.col = cols;
           summary.deviceConfig.layer = 4;
+          summary.deviceConfig.keyboardConfig = {
+            ...(summary.deviceConfig.keyboardConfig || {}),
+            reportRate: this._caps.maxPollingRate,
+          };
+          if (!this._caps.hasRgb && summary.deviceConfig.lightConfig) {
+            summary.deviceConfig.lightConfig = { ...summary.deviceConfig.lightConfig, enabled: false, mode: 0, brightness: 0 };
+          }
           summary.deviceConfig.keysTravel = Array.from({ length: rows }, () =>
             Array.from({ length: cols }, () => ({ point: 1.5 }))
           );
@@ -376,7 +455,7 @@
           sum.deviceConfig.lightConfig = { ...(sum.deviceConfig.lightConfig || {}), ...cfg };
           this.saveSummary(sum);
         }
-        if (!this._isReal) return { result: true };
+        if (!this._isReal || !this._caps.hasRgb) return { result: true };
         if (brand === "mad") {
           const mode = Math.max(0, Math.min(20, Number(cfg.mode ?? 1)));
           const bri = Math.max(0, Math.min(255, Math.round((cfg.brightness ?? 80) * 2.55)));
@@ -386,7 +465,35 @@
           const mode = Math.max(0, Math.min(20, Number(cfg.mode ?? 1)));
           const bri = Math.max(0, Math.min(100, Number(cfg.brightness ?? 80)));
           const spd = Math.max(0, Math.min(100, Number(cfg.speed ?? 50)));
-          await this._sendReport([0x23, 0x01, 0x00, 0xff, 0xff, 0xff, 0, mode, spd, bri, 0], 64, 0).catch(() => {});
+          const [cr, cg, cb] = Array.isArray(cfg.color) ? cfg.color.map((x) => Math.max(0, Math.min(255, Number(x) || 0))) : [255, 255, 255];
+          const en = cfg.enabled === false ? 0 : 1;
+          await this._sendReport([0x23, en, 0x00, cr, cg, cb, 0, mode, spd, bri, 0], 64, 0).catch(() => {});
+        }
+        return { result: true };
+      }
+
+      async setTachyonMode(on) {
+        this._heExtras.tachyon = !!on;
+        if (this._isReal && brand === "wooting") {
+          const isArm = this._isWootingArm();
+          await this._sendFeature(isArm ? 1 : 0, [isArm ? 0xd1 : 0xd0, 0xda, 0x20, on ? 1 : 0, 0, 0, 0]).catch(() => {});
+        }
+        return { result: true };
+      }
+
+      async setDynamicLighting(on) {
+        this._heExtras.dynamicLight = !!on;
+        if (this._isReal && brand === "venom") {
+          await this._sendReport([0x24, on ? 1 : 0, 0x00], 64, 0).catch(() => {});
+        }
+        return { result: true };
+      }
+
+      async setLightBarMode(mode) {
+        const m = Math.max(0, Math.min(3, Number(mode) || 0));
+        this._heExtras.lightBarMode = m;
+        if (this._isReal && brand === "wooting" && this._caps.hasLightBar) {
+          await this._sendFeature(1, [0xd1, 0xda, 0x26, m, 0, 0, 0]).catch(() => {});
         }
         return { result: true };
       }
@@ -514,6 +621,152 @@
       return undefined;
     };
   };
+
+  // Export pure capability helper for inspection & tests
+  window.__HeCaps = { getHeCapabilities, getOutputReportMeta, getFeatureReportSize };
+
+  function createHeCard({ id, title, desc, options, activeVal, onSelect }) {
+    const card = document.createElement("div");
+    card.id = id;
+    card.className = "atk-card he-extra-card";
+    card.style.cssText = "background:var(--lv-surface,#121418);border:1px solid var(--lv-border,rgba(240,238,233,0.09));border-radius:6px;padding:14px 16px;color:var(--lv-ink,#f0eee9);display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;margin-top:12px;";
+    const hdr = document.createElement("div");
+    hdr.style.cssText = "font-size:13.5px;font-weight:700;";
+    hdr.textContent = title;
+    card.appendChild(hdr);
+    const btns = [];
+    const paint = (cur) => {
+      btns.forEach(({ el, val }) => {
+        const active = val === cur;
+        el.setAttribute("aria-pressed", active ? "true" : "false");
+        el.style.background = active ? "var(--lv-accent,#e8a33a)" : "transparent";
+        el.style.color = active ? "var(--lv-accent-fg,#111214)" : "var(--lv-ink,#f0eee9)";
+        el.style.borderColor = active ? "var(--lv-accent,#e8a33a)" : "var(--lv-border-strong,rgba(240,238,233,0.2))";
+      });
+    };
+    if (Array.isArray(options) && options.length > 0) {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;width:100%;";
+      for (const opt of options) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = opt.label;
+        btn.style.cssText = "flex:1 1 auto;min-width:64px;padding:7px 11px;border-radius:4px;border:1px solid var(--lv-border-strong,rgba(240,238,233,0.2));font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;";
+        btn.addEventListener("click", async () => { paint(opt.value); await onSelect(opt.value); });
+        btns.push({ el: btn, val: opt.value });
+        row.appendChild(btn);
+      }
+      paint(activeVal);
+      card._paint = paint;
+      card.appendChild(row);
+    }
+    if (desc) {
+      const d = document.createElement("div");
+      d.style.cssText = "font-size:12px;line-height:1.45;color:var(--lv-muted,#92969f);";
+      d.textContent = desc;
+      card.appendChild(d);
+    }
+    return card;
+  }
+
+  let lastHeKey = "";
+  function syncHeCards() {
+    const ctrl = window.__atkInternals?.gm?.getCurrentApi?.();
+    if (!ctrl || !ctrl.__heBrand || !ctrl._caps) {
+      if (lastHeKey) {
+        document.querySelectorAll(".he-extra-card").forEach((el) => el.remove());
+        lastHeKey = "";
+      }
+      return;
+    }
+    const caps = ctrl._caps;
+    const ex = ctrl._heExtras || {};
+    const key = `${caps.brand}:${caps.label}:${caps.hasRgb}:${caps.hasLightBar}:${caps.maxPollingRate}`;
+    if (key !== lastHeKey) {
+      document.querySelectorAll(".he-extra-card").forEach((el) => el.remove());
+      lastHeKey = key;
+    }
+
+    // 1. Performance Settings: Polling Rate + Wooting Tachyon Mode
+    const perfAnchor = document.getElementById("performance-setting-win-lock") || document.getElementById("performance-setting-mac-switch");
+    const perfCol = perfAnchor?.closest(".atk-card")?.parentElement || perfAnchor?.parentElement?.parentElement;
+    if (perfCol) {
+      const prCard = document.getElementById("he-perf-polling");
+      if (prCard?._paint) prCard._paint(ex.reportRate || caps.maxPollingRate);
+      else if (!prCard) {
+        perfCol.appendChild(createHeCard({
+          id: "he-perf-polling",
+          title: `${caps.label} Polling Rate`,
+          desc: caps.maxPollingRate === 1000
+            ? "Hardware supports up to 1000 Hz USB polling."
+            : "Supported USB polling rates (1K – 8K Hz).",
+          options: caps.pollingRates.map((hz) => ({ label: hz >= 1000 ? `${hz / 1000}K` : `${hz}`, value: hz })),
+          activeVal: ex.reportRate || caps.maxPollingRate,
+          onSelect: async (v) => { ex.reportRate = v; await ctrl.setReportRate({ reportRate: v }); },
+        }));
+      }
+      if (caps.hasTachyon) {
+        const tcCard = document.getElementById("he-perf-tachyon");
+        if (tcCard?._paint) tcCard._paint(ex.tachyon ? 1 : 0);
+        else if (!tcCard) {
+          perfCol.appendChild(createHeCard({
+            id: "he-perf-tachyon",
+            title: "Tachyon Mode",
+            desc: "Prioritizes switch scanning over LED loops for minimum input latency.",
+            options: [{ label: "Off", value: 0 }, { label: "On", value: 1 }],
+            activeVal: ex.tachyon ? 1 : 0,
+            onSelect: (v) => ctrl.setTachyonMode(v === 1),
+          }));
+        }
+      }
+    }
+
+    // 2. Light Settings: Adapt strictly per keyboard capability
+    const lightHost = document.getElementById("light-setting-card-left") || document.getElementById("light-setting-card-right");
+    if (lightHost) {
+      if (!caps.hasRgb && !document.getElementById("he-light-norgb")) {
+        lightHost.prepend(createHeCard({
+          id: "he-light-norgb",
+          title: `${caps.label} — No RGB Hardware`,
+          desc: "This base hardware revision does not include per-key RGB LEDs. Lighting controls are disabled.",
+        }));
+      }
+      if (caps.hasDynamicLight) {
+        const dlCard = document.getElementById("he-light-dynamic");
+        if (dlCard?._paint) dlCard._paint(ex.dynamicLight ? 1 : 0);
+        else if (!dlCard) {
+          lightHost.appendChild(createHeCard({
+            id: "he-light-dynamic",
+            title: "Venom Dynamic Lighting",
+            desc: "Enables OS-synced dynamic RGB lighting (Windows Dynamic Lighting).",
+            options: [{ label: "Off", value: 0 }, { label: "On", value: 1 }],
+            activeVal: ex.dynamicLight ? 1 : 0,
+            onSelect: (v) => ctrl.setDynamicLighting(v === 1),
+          }));
+        }
+      }
+      if (caps.hasLightBar) {
+        const lbCard = document.getElementById("he-light-bar");
+        if (lbCard?._paint) lbCard._paint(ex.lightBarMode ?? 1);
+        else if (!lbCard) {
+          lightHost.appendChild(createHeCard({
+            id: "he-light-bar",
+            title: "Wooting 80HE LED Bar",
+            desc: "Controls the front LED indicator bar independently from key backlighting.",
+            options: [{ label: "Off", value: 0 }, { label: "Static", value: 1 }, { label: "Status", value: 2 }, { label: "Rainbow", value: 3 }],
+            activeVal: ex.lightBarMode ?? 1,
+            onSelect: (v) => ctrl.setLightBarMode(v),
+          }));
+        }
+      }
+    }
+  }
+
+  window.addEventListener("load", () => {
+    const obs = new MutationObserver(() => syncHeCards());
+    obs.observe(document.getElementById("app") || document.body, { childList: true, subtree: true });
+    syncHeCards();
+  });
 
   // Expose Demo launcher for #lv-home chips
   const activeHeEndpoints = new Map();
