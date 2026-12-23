@@ -802,9 +802,10 @@
     if (!navigator.hid) return;
     isPairing = true;
     try {
-      const filters = window.__atkInternals?.gm?.filters || [];
+      const gm = window.__atkInternals?.gm;
+      const filters = Array.isArray(gm?.getFilters) ? gm.getFilters : [];
       const devs = await navigator.hid.requestDevice({ filters });
-      if (devs?.length) window.dispatchEvent(new Event("hid-connect-refresh"));
+      if (devs?.length) await gm?.scan?.();
     } catch (_) {
     } finally {
       isPairing = false;

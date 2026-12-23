@@ -91,6 +91,16 @@
     return custom?.layout || "60";
   }
 
+  const HE_FALLBACK_KEYS = {
+    "~`": [0, 53],
+    "PgUp": [0, 75],
+    "PgDn": [0, 78],
+    "Menu": [0, 101],
+    "PrtSc": [0, 70],
+    "Pause": [0, 72],
+    "Mode": [0, 0],
+  };
+
   function buildKeyActions(rs6Summary, layoutKind) {
     const spec = layoutKind === "80he" ? SPEC_80HE : layoutKind === "68" ? SPEC_68 : SPEC_60;
     const lookup = new Map();
@@ -104,9 +114,11 @@
     return [0, 1, 2, 3].map((layerIdx) =>
       spec.map((rowSpec, r) =>
         rowSpec.map(([label, w, col, ml, mt], c) => {
-          const tpl = lookup.get(label) || {
+          const hit = lookup.get(label);
+          const code = HE_FALLBACK_KEYS[label] || [0, 0];
+          const tpl = hit || {
             label, defaultLabel: label, keyType: 0, functionIndex: 0, icon: "", defaultIcon: "",
-            changeKey: [0, 44], defaultKey: [0, 44], switchType: 7, color: [0, 0, 0],
+            changeKey: [...code], defaultKey: [...code], switchType: 7, color: [0, 0, 0],
             keyTravel: { point: 1.5 }, keyRt: { on: 1, pressRt: 0.5, releaseRt: 0.5 },
           };
           const cell = { ...tpl, label, defaultLabel: label, layer: layerIdx, position: [r, col], actualPosition: [r, c], w };
@@ -117,6 +129,21 @@
       )
     );
   }
+
+  function getOutputReportMeta(device, fallbackSize = 32, fallbackReportId = 0) {
+    const cols = Array.isArray(device?.collections) ? device.collections : [];
+    const col = cols.find((c) => Array.isArray(c.outputReports) && c.outputReports.length > 0);
+    const rep = col?.outputReports?.[0];
+    if (!rep) return { size: fallbackSize, reportId: fallbackReportId };
+    const bits = (rep.items || []).reduce((sum, it) => sum + (it.reportSize || 0) * (it.reportCount || 0), 0);
+    const bytes = Math.ceil(bits / 8);
+    return {
+      size: bytes >= 8 && bytes <= 128 ? bytes : fallbackSize,
+      reportId: typeof rep.reportId === "number" ? rep.reportId : fallbackReportId,
+    };
+  }
+
+  const isValidMm = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
   function buildHeControllerClass(I, brand) {
     const cacheKey = `__AtkHeCtrl_${brand}`;
@@ -149,9 +176,10 @@
         if (!this._isReal) return Promise.resolve();
         const run = async () => {
           if (!this._hidDevice.opened) await this._hidDevice.open();
-          const pkt = new Uint8Array(size);
-          pkt.set(bytes.slice(0, size));
-          await this._hidDevice.sendReport(reportId, pkt);
+          const meta = getOutputReportMeta(this._hidDevice, size, reportId);
+          const pkt = new Uint8Array(meta.size);
+          pkt.set(bytes.slice(0, meta.size));
+          await this._hidDevice.sendReport(meta.reportId, pkt);
         };
         const p = this._hidQueue.then(run, run);
         this._hidQueue = p.catch(() => {});
@@ -219,6 +247,7 @@
       }
 
       async getDeviceData(opts) {
+        if (!this.getSummary()) await this.connect();
         const data = await super.getDeviceData(opts);
         const dc = data?.deviceConfig;
         const custom = this.getCustomData();
@@ -240,12 +269,16 @@
           for (let off = 0; off < total; off += 11) {
             const count = Math.min(11, total - off);
             const pkt = [0x03, 0x96, 0x0d, 0, 0, off >> 8, off & 0xff, count, 0x03];
+            let hasValid = false;
             for (let k = 0; k < count; k++) {
               const item = list[off + k];
-              const um = Math.round((item?.point ?? 1.5) * 1000);
+              const pt = item?.point ?? item?.keyTravel?.point;
+              const mm = isValidMm(pt) ? pt : 1.5;
+              if (isValidMm(pt)) hasValid = true;
+              const um = Math.round(mm * 1000);
               pkt.push((um >> 8) & 0xff, um & 0xff);
             }
-            await this._sendReport(pkt, 32, 0).catch(() => {});
+            if (hasValid) await this._sendReport(pkt, 32, 0).catch(() => {});
           }
         } else if (brand === "venom") {
           // venom.how bulk actuation (0xA0) + commit (0xAA)
@@ -253,7 +286,8 @@
             const pkt = [0xa0, 0x00, 0x96, 0x08];
             for (let k = 0; k < 8; k++) {
               const item = list[chunk * 8 + k];
-              const um = Math.round((item?.point ?? 1.5) * 100);
+              const pt = item?.point ?? item?.keyTravel?.point;
+              const um = Math.round((isValidMm(pt) ? pt : 1.5) * 100);
               pkt.push(um & 0xff);
             }
             await this._sendReport(pkt, 64, 0).catch(() => {});
@@ -275,13 +309,15 @@
           for (let off = 0; off < total; off += 4) {
             const count = Math.min(4, total - off);
             const pkt = [0x03, 0x96, 0x0e, 0, 0, off >> 8, off & 0xff, count, 0x03];
+            let hasValid = false;
             for (let k = 0; k < count; k++) {
-              const item = list[off + k] || {};
-              const rel = Math.round((item.releaseRt ?? 0.5) * 1000);
-              const prs = Math.round((item.pressRt ?? 0.5) * 1000);
-              pkt.push(item.on ? 1 : 0, (rel >> 8) & 0xff, rel & 0xff, (prs >> 8) & 0xff, prs & 0xff);
+              const item = list[off + k];
+              if (item) hasValid = true;
+              const rel = Math.round((isValidMm(item?.releaseRt) ? item.releaseRt : 0.5) * 1000);
+              const prs = Math.round((isValidMm(item?.pressRt) ? item.pressRt : 0.5) * 1000);
+              pkt.push(item?.on ? 1 : 0, (rel >> 8) & 0xff, rel & 0xff, (prs >> 8) & 0xff, prs & 0xff);
             }
-            await this._sendReport(pkt, 32, 0).catch(() => {});
+            if (hasValid) await this._sendReport(pkt, 32, 0).catch(() => {});
           }
         } else if (brand === "venom") {
           for (let chunk = 0; chunk < 16; chunk++) {
@@ -289,8 +325,8 @@
             const pktR = [0xa2, 0x00, 0x32, 0x08];
             for (let k = 0; k < 8; k++) {
               const item = list[chunk * 8 + k] || {};
-              pktP.push(Math.round((item.pressRt ?? 0.5) * 100) & 0xff);
-              pktR.push(Math.round((item.releaseRt ?? 0.5) * 100) & 0xff);
+              pktP.push(Math.round((isValidMm(item.pressRt) ? item.pressRt : 0.5) * 100) & 0xff);
+              pktR.push(Math.round((isValidMm(item.releaseRt) ? item.releaseRt : 0.5) * 100) & 0xff);
             }
             await this._sendReport(pktP, 64, 0).catch(() => {});
             await this._sendReport(pktR, 64, 0).catch(() => {});
@@ -304,11 +340,27 @@
       }
 
       async setKey(e) {
-        await super.setKey(e);
-        if (!this._isReal || !e) return { result: true };
+        if (!e) return { result: true };
         const r = e.position?.[0] ?? e.row;
         const c = e.position?.[1] ?? e.col;
         const layer = e.layer ?? 0;
+        const sum = this.getSummary();
+        const layerRows = sum?.keyActions?.[layer];
+        if (Array.isArray(layerRows) && r !== undefined && c !== undefined) {
+          for (let ri = 0; ri < layerRows.length; ri++) {
+            const row = layerRows[ri];
+            if (!Array.isArray(row)) continue;
+            const ci = row.findIndex((cell) => cell?.position?.[0] === r && cell?.position?.[1] === c);
+            if (ci !== -1) {
+              row[ci] = { ...row[ci], ...e, layer, position: [r, c] };
+              delete row[ci].row;
+              delete row[ci].col;
+              this.saveSummary(sum);
+              break;
+            }
+          }
+        }
+        if (!this._isReal) return { result: true };
         const code = Array.isArray(e.changeKey) ? e.changeKey[1] : undefined;
         if (brand === "mad" && r !== undefined && c !== undefined && code !== undefined) {
           await this._sendReport([0x05, layer, r, c, (code >> 8) & 0xff, code & 0xff], 32, 0).catch(() => {});
@@ -317,8 +369,14 @@
       }
 
       async setLightConfig(cfg, logo) {
-        await super.setLightConfig(cfg, logo);
-        if (!this._isReal || !cfg) return { result: true };
+        if (!cfg) return { result: true };
+        const sum = this.getSummary();
+        if (sum) {
+          sum.deviceConfig = sum.deviceConfig || {};
+          sum.deviceConfig.lightConfig = { ...(sum.deviceConfig.lightConfig || {}), ...cfg };
+          this.saveSummary(sum);
+        }
+        if (!this._isReal) return { result: true };
         if (brand === "mad") {
           const mode = Math.max(0, Math.min(20, Number(cfg.mode ?? 1)));
           const bri = Math.max(0, Math.min(255, Math.round((cfg.brightness ?? 80) * 2.55)));
@@ -330,6 +388,23 @@
           const spd = Math.max(0, Math.min(100, Number(cfg.speed ?? 50)));
           await this._sendReport([0x23, 0x01, 0x00, 0xff, 0xff, 0xff, 0, mode, spd, bri, 0], 64, 0).catch(() => {});
         }
+        return { result: true };
+      }
+
+      async setKeyboardFunction(cfg) {
+        if (!cfg) return { result: true };
+        const patch = cfg.keyboardConfig && typeof cfg.keyboardConfig === "object" ? cfg.keyboardConfig : cfg;
+        const sum = this.getSummary();
+        if (sum) {
+          sum.deviceConfig = sum.deviceConfig || {};
+          sum.deviceConfig.keyboardConfig = { ...(sum.deviceConfig.keyboardConfig || {}), ...patch };
+          this.saveSummary(sum);
+        }
+        return { result: true };
+      }
+
+      async setReportRate(cfg) {
+        await this.setKeyboardFunction(cfg);
         return { result: true };
       }
 
@@ -418,9 +493,24 @@
       if (hit) return hit;
       if (!dev) return undefined;
       const cols = Array.isArray(dev.collections) ? dev.collections : [];
-      if (dev.vendorId === MAD_VID && cols.some((c) => c.usagePage === 0xff60)) return madGroup;
-      if (dev.vendorId === VENOM_VID && cols.some((c) => c.usagePage === 0xff53)) return venomGroup;
-      if (dev.vendorId === WOOTING_VID && cols.some((c) => c.usagePage === 0xff55 || c.usagePage === 0x1337)) return wootingGroup;
+      const synth = (brand, usagePage, usage, defaultName, layout) => {
+        const name = dev.productName || defaultName;
+        const row = layout === "80he" ? 6 : 5;
+        const col = layout === "80he" ? 21 : layout === "68" ? 15 : 14;
+        return makeFilterEntry(I, { brand, vid: dev.vendorId, pid: dev.productId, name, layout, row, col, usagePage, usage }, false);
+      };
+      const madCol = cols.find((c) => c.usagePage === 0xff60);
+      if (dev.vendorId === MAD_VID && madCol) {
+        return synth("mad", madCol.usagePage, madCol.usage ?? 0x61, "MAD60/68 HE", inferHeLayout(dev.productName, dev.productId));
+      }
+      const venomCol = cols.find((c) => c.usagePage === 0xff53);
+      if (dev.vendorId === VENOM_VID && venomCol) {
+        return synth("venom", venomCol.usagePage, venomCol.usage ?? 0x61, "Venom 60HE", "60");
+      }
+      const wootCol = cols.find((c) => c.usagePage === 0xff55 || c.usagePage === 0x1337);
+      if (dev.vendorId === WOOTING_VID && wootCol) {
+        return synth("wooting", wootCol.usagePage, wootCol.usage ?? 0x01, "Wooting HE", inferHeLayout(dev.productName, dev.productId));
+      }
       return undefined;
     };
   };
