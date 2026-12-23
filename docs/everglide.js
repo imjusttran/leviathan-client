@@ -142,13 +142,21 @@
         if (cell?.label && !lookupByLabel.has(cell.label)) lookupByLabel.set(cell.label, cell);
       }
     }
+    const EV_FALLBACK_KEYS = {
+      "~`": [0, 53],
+      "PgUp": [0, 75],
+      "PgDn": [0, 78],
+      "Menu": [0, 101],
+    };
     const fallbackCell = (label, rowIdx, colIdx) => {
-      const tpl = lookupByLabel.get(label) || {
+      const hit = lookupByLabel.get(label);
+      if (hit) return { ...hit, label, defaultLabel: label };
+      const code = EV_FALLBACK_KEYS[label] || [0, 0];
+      return {
         label, defaultLabel: label, keyType: 0, functionIndex: 0, icon: "", defaultIcon: "",
-        changeKey: [0, 44], defaultKey: [0, 44], switchType: 7, color: [0, 0, 0],
+        changeKey: [...code], defaultKey: [...code], switchType: 7, color: [0, 0, 0],
         keyTravel: { point: 1.5 }, keyRt: { on: 1, pressRt: 0.5, releaseRt: 0.5 },
       };
-      return { ...tpl, label, defaultLabel: label };
     };
     return [0, 1, 2, 3].map((layerIdx) =>
       spec.map((rowSpec, r) =>
@@ -387,10 +395,11 @@
         let changed = 0;
         for (let i = 0; i < list.length; i++) {
           const item = list[i];
+          if (!item) continue;
           const pos = this._resolveListPos(item, i);
           if (!pos) continue;
           if (await this._writePerfCell(pos[0], pos[1], {
-            mode: item.on ? rtMode : 0,
+            mode: item.on === undefined ? undefined : (item.on ? rtMode : 0),
             rtPressMm: item.pressRt,
             rtRelMm: item.releaseRt
           })) changed++;
@@ -423,14 +432,15 @@
           const q = Array.from(cur);
           q[1] = 2;
           if (patch.mode !== undefined) q[4] = patch.mode;
-          if (patch.actMm !== undefined) {
+          const isValidMm = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
+          if (isValidMm(patch.actMm)) {
             const um = Math.round(patch.actMm * 1000);
             putLe16(q, 5, um); putLe16(q, 9, um);
           }
-          if (patch.rtPressMm !== undefined) putLe16(q, 11, Math.round(patch.rtPressMm * 1000));
-          if (patch.rtRelMm !== undefined) putLe16(q, 13, Math.round(patch.rtRelMm * 1000));
-          if (patch.topDeadMm !== undefined) putLe16(q, 15, Math.round(patch.topDeadMm * 1000));
-          if (patch.botDeadMm !== undefined) putLe16(q, 17, Math.round(patch.botDeadMm * 1000));
+          if (isValidMm(patch.rtPressMm)) putLe16(q, 11, Math.round(patch.rtPressMm * 1000));
+          if (isValidMm(patch.rtRelMm)) putLe16(q, 13, Math.round(patch.rtRelMm * 1000));
+          if (isValidMm(patch.topDeadMm)) putLe16(q, 15, Math.round(patch.topDeadMm * 1000));
+          if (isValidMm(patch.botDeadMm)) putLe16(q, 17, Math.round(patch.botDeadMm * 1000));
           if (cur.every((v, idx) => idx === 1 || v === q[idx])) return false;
           await this._exchange(q, true);
           q[1] = 1;
@@ -440,11 +450,27 @@
       }
 
       async setKey(e) {
-        await super.setKey(e);
-        if (!this._isReal || !e) return { result: true };
+        if (!e) return { result: true };
         const r = e.position?.[0] ?? e.row;
         const c = e.position?.[1] ?? e.col;
         const layer = e.layer ?? 0;
+        const sum = this.getSummary();
+        const layerRows = sum?.keyActions?.[layer];
+        if (Array.isArray(layerRows) && r !== undefined && c !== undefined) {
+          for (let ri = 0; ri < layerRows.length; ri++) {
+            const row = layerRows[ri];
+            if (!Array.isArray(row)) continue;
+            const ci = row.findIndex((cell) => cell?.position?.[0] === r && cell?.position?.[1] === c);
+            if (ci !== -1) {
+              row[ci] = { ...row[ci], ...e, layer, position: [r, c] };
+              delete row[ci].row;
+              delete row[ci].col;
+              this.saveSummary(sum);
+              break;
+            }
+          }
+        }
+        if (!this._isReal) return { result: true };
         const code = Array.isArray(e.changeKey) ? e.changeKey[1] : undefined;
         if (r !== undefined && c !== undefined && code !== undefined) {
           const [er, ec] = toEvPos(r, c);
@@ -455,8 +481,14 @@
       }
 
       async setLightConfig(cfg, logo) {
-        await super.setLightConfig(cfg, logo);
-        if (!this._isReal || !cfg) return { result: true };
+        if (!cfg) return { result: true };
+        const sum = this.getSummary();
+        if (sum) {
+          sum.deviceConfig = sum.deviceConfig || {};
+          sum.deviceConfig.lightConfig = { ...(sum.deviceConfig.lightConfig || {}), ...cfg };
+          this.saveSummary(sum);
+        }
+        if (!this._isReal) return { result: true };
         const sw = cfg.enabled === false ? 0 : 1;
         const mode = Math.max(0, Math.min(19, Number(cfg.mode ?? 1)));
         const bri = Math.max(0, Math.min(100, Number(cfg.brightness ?? 80)));
@@ -478,10 +510,17 @@
       }
 
       async setKeyboardFunction(cfg) {
-        await super.setKeyboardFunction(cfg);
-        if (!this._isReal || !cfg) return { result: true };
-        if (typeof cfg.sleepTime === "number") {
-          const mins = Math.max(0, Math.round(cfg.sleepTime));
+        if (!cfg) return { result: true };
+        const patch = cfg.keyboardConfig && typeof cfg.keyboardConfig === "object" ? cfg.keyboardConfig : cfg;
+        const sum = this.getSummary();
+        if (sum) {
+          sum.deviceConfig = sum.deviceConfig || {};
+          sum.deviceConfig.keyboardConfig = { ...(sum.deviceConfig.keyboardConfig || {}), ...patch };
+          this.saveSummary(sum);
+        }
+        if (!this._isReal) return { result: true };
+        if (typeof patch.sleepTime === "number" && Number.isFinite(patch.sleepTime)) {
+          const mins = Math.max(0, Math.round(patch.sleepTime));
           await this._exchange([2, 13, 0, mins & 255, mins >> 8], true).catch(() => {});
         }
         return { result: true };
@@ -556,7 +595,7 @@
       }
 
       async setEvRtMode(mode) {
-        this._evExtras.rtMode = mode === 2 ? 2 : 1;
+        this._evExtras.rtMode = mode === 2 && (!this._isReal || this._supportsIntervalRt) ? 2 : 1;
         if (this._isReal) {
           const sum = this.getSummary();
           const kt = sum?.deviceConfig?.keysRt;
@@ -775,6 +814,7 @@
       row.appendChild(btn);
     }
     paint(activeVal);
+    card._paint = paint;
     card.appendChild(row);
     if (desc) {
       const d = document.createElement("div");
@@ -795,7 +835,9 @@
 
     // 1. Trigger Settings: Continuous vs Interval RT
     const rtEl = document.getElementById("trigger-setting-rapid-trigger");
-    if (rtEl && !document.getElementById("ev-trig-rt-mode")) {
+    const rtCard = document.getElementById("ev-trig-rt-mode");
+    if (rtCard?._paint) rtCard._paint(ex.rtMode === 2 ? 2 : 1);
+    else if (rtEl && !rtCard) {
       const wrap = rtEl.parentElement || rtEl;
       wrap.appendChild(createEvOptionCard({
         id: "ev-trig-rt-mode",
@@ -809,7 +851,13 @@
 
     // 2. Performance Settings: Polling Rate + Shake Optimization + System Mode
     const perfAnchor = document.getElementById("performance-setting-win-lock") || document.getElementById("performance-setting-mac-switch");
-    if (perfAnchor && !document.getElementById("ev-perf-polling-rate")) {
+    const prCard = document.getElementById("ev-perf-polling-rate");
+    const shCard = document.getElementById("ev-perf-shake-opt");
+    const smCard = document.getElementById("ev-perf-sys-mode");
+    if (prCard?._paint) prCard._paint(ex.reportRate || 8000);
+    if (shCard?._paint) shCard._paint(ex.shakeOpt ? 1 : 0);
+    if (smCard?._paint) smCard._paint(ex.sysMode ? 1 : 0);
+    if (perfAnchor && !prCard) {
       const col = perfAnchor.closest(".atk-card")?.parentElement || perfAnchor.parentElement?.parentElement;
       if (col) {
         col.appendChild(createEvOptionCard({
@@ -841,7 +889,9 @@
 
     // 3. Light Setting: Side Light Strip (Area 1, 38 LEDs)
     const lightHost = document.getElementById("light-setting-card-left") || document.getElementById("light-setting-card-right");
-    if (lightHost && !document.getElementById("ev-light-strip")) {
+    const stripCard = document.getElementById("ev-light-strip");
+    if (stripCard?._paint) stripCard._paint(ex.stripMode ?? 1);
+    else if (lightHost && !stripCard) {
       lightHost.appendChild(createEvOptionCard({
         id: "ev-light-strip",
         title: "Side Light Strip (Area 1)",

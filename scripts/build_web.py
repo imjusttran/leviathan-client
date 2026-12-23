@@ -137,6 +137,7 @@ def patch_index_html(html: str, hashes: dict, build_ver: str) -> str:
         f'\n  <script src="./rebrand.js?v={hashes["rebrand.js"]}"></script>'
         f'\n  <script src="./everglide.js?v={hashes["everglide.js"]}"></script>'
         f'\n  <script src="./he_drivers.js?v={hashes["he_drivers.js"]}"></script>'
+        f'\n  <script src="./mad_g.js?v={hashes["mad_g.js"]}"></script>'
     )
     if "__LV_BUILD_VER" not in html:
         html = html.replace("<head>", "<head>" + inject, 1)
@@ -166,6 +167,7 @@ def main():
         "rebrand.js": file_hash(os.path.join(SRC_DIR, "rebrand.js")),
         "everglide.js": file_hash(os.path.join(SRC_DIR, "everglide.js")),
         "he_drivers.js": file_hash(os.path.join(SRC_DIR, "he_drivers.js")),
+        "mad_g.js": file_hash(os.path.join(SRC_DIR, "mad_g.js")),
         "leviathan-icon.png": file_hash(os.path.join(ASSETS_DIR, "leviathan-icon.png")),
     }
     build_ver = hashlib.sha256("|".join(hashes.values()).encode("utf-8")).hexdigest()[:12]
@@ -211,7 +213,7 @@ def main():
             count += 1
 
     # Copy native JS drivers & rebrand script
-    for js_name in ("rebrand.js", "everglide.js", "he_drivers.js"):
+    for js_name in ("rebrand.js", "everglide.js", "he_drivers.js", "mad_g.js"):
         shutil.copy2(os.path.join(SRC_DIR, js_name), os.path.join(DOCS, js_name))
 
     # Copy Leviathan icons (and replace icons/icon.ico + desktop-logo.png + favicon.ico)

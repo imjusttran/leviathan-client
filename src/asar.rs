@@ -181,6 +181,12 @@ impl AsarArchive {
                 "application/javascript; charset=utf-8",
             ));
         }
+        if clean == "mad_g.js" {
+            return Some((
+                crate::drivers::MAD_G_NATIVE_JS.as_bytes().to_vec(),
+                "application/javascript; charset=utf-8",
+            ));
+        }
         if clean == "rebrand.js" {
             return Some((
                 crate::drivers::REBRAND_NATIVE_JS.as_bytes().to_vec(),
@@ -453,10 +459,11 @@ pub fn patch_index_html(html: &[u8]) -> Vec<u8> {
     if !out.contains("name=\"referrer\"") {
         if let Some(pos) = out.find("<head>") {
             let inject_tags = format!(
-                "\n  <meta name=\"referrer\" content=\"no-referrer\" />\n  <link rel=\"icon\" type=\"image/png\" href=\"./assets/leviathan-icon.png\" />\n  <script src=\"./rebrand.js?v={}\"></script>\n  <script src=\"./everglide.js?v={}\"></script>\n  <script src=\"./he_drivers.js?v={}\"></script>",
+                "\n  <meta name=\"referrer\" content=\"no-referrer\" />\n  <link rel=\"icon\" type=\"image/png\" href=\"./assets/leviathan-icon.png\" />\n  <script src=\"./rebrand.js?v={}\"></script>\n  <script src=\"./everglide.js?v={}\"></script>\n  <script src=\"./he_drivers.js?v={}\"></script>\n  <script src=\"./mad_g.js?v={}\"></script>",
                 crate::drivers::REBRAND_NATIVE_JS.len(),
                 crate::drivers::EVERGLIDE_NATIVE_JS.len(),
-                crate::drivers::HE_DRIVERS_NATIVE_JS.len()
+                crate::drivers::HE_DRIVERS_NATIVE_JS.len(),
+                crate::drivers::MAD_G_NATIVE_JS.len()
             );
             out.insert_str(pos + "<head>".len(), &inject_tags);
         }
