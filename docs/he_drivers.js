@@ -57,6 +57,10 @@
   ];
 
   const WOOTING_VID = 0x31E3;
+  const MELGEEK_VID = 0x0416;
+  const MELGEEK_MODELS = [
+    { pid: 0x0110, name: "MelGeek MADE68 Pro", layout: "68", row: 5, col: 15 },
+  ];
   const WOOTING_MODELS = [
     { pid: 0x1310, name: "Wooting 60HE",      layout: "60",   row: 5, col: 14, arm: false },
     { pid: 0x1311, name: "Wooting 60HE",      layout: "60",   row: 5, col: 14, arm: false },
@@ -81,12 +85,13 @@
     { id: "woot-60v1",  brand: "wooting", vid: WOOTING_VID, pid: 0x1312, label: "Wooting 60HE",  name: "Wooting 60HE",  layout: "60",   row: 5, col: 14, usagePage: 0x1337, usage: 0x01 },
     { id: "woot-60v2",  brand: "wooting", vid: WOOTING_VID, pid: 0x1330, label: "Wooting 60HE+ / v2", name: "Wooting 60HE v2", layout: "60", row: 5, col: 14, usagePage: 0xff55, usage: 0x01 },
     { id: "woot-80he",  brand: "wooting", vid: WOOTING_VID, pid: 0x1402, label: "Wooting 80HE",  name: "Wooting 80HE",  layout: "80he", row: 6, col: 21, usagePage: 0xff55, usage: 0x01 },
+    { id: "made68-pro", brand: "melgeek", vid: MELGEEK_VID, pid: 0x0110, label: "MADE68 Pro",    name: "MelGeek MADE68 Pro", layout: "68", row: 5, col: 15, usagePage: 0xff60, usage: 0x61 },
   ];
 
   function inferHeLayout(name, pid, custom) {
     const hay = String(name || custom?.name || "").toLowerCase();
     if (hay.includes("80he") || hay.includes("80 he") || [0x1400, 0x1401, 0x1402].includes(pid)) return "80he";
-    if (hay.includes("68") || [0x1057, 0x1058, 0x1059, 0x105a, 0x10a7, 0x10d6, 0x1123, 0x1144].includes(pid)) return "68";
+    if (hay.includes("68") || hay.includes("made68") || [0x1057, 0x1058, 0x1059, 0x105a, 0x10a7, 0x10d6, 0x1123, 0x1144, 0x0110].includes(pid)) return "68";
     if (hay.includes("60") || hay.includes("venom")) return "60";
     return custom?.layout || "60";
   }
@@ -174,6 +179,21 @@
         pollingRates: [1000, 2000, 4000, 8000],
         maxPollingRate: 8000,
         label: "Venom 60HE",
+      };
+    }
+    if (brand === "melgeek") {
+      const isUltra = n.includes("ultra");
+      const isPro = n.includes("pro") || pid === 0x0110;
+      return {
+        brand: "melgeek",
+        hasRgb: true,
+        hasLightBar: true,
+        hasTachyon: false,
+        hasDynamicLight: false,
+        isArm: true,
+        pollingRates: [1000, 2000, 4000, 8000],
+        maxPollingRate: 8000,
+        label: isUltra ? "MADE68 Ultra" : isPro ? "MADE68 Pro" : "MADE68",
       };
     }
     // MAD60 / MAD68 HE: 0x1053 (MAD60 HE) and 0x1057 (MAD68 HE) are non-RGB base revisions
@@ -548,6 +568,7 @@
     const title = isDemo ? `${spec.name} (Demo)` : spec.name;
     const travelInfo =
       spec.brand === "mad" ? { travelMin: 0.02, travelMax: 4.0, travelStep: 0.02, rtMin: 0.02, rtMax: 3.3, rtStep: 0.02 }
+      : spec.brand === "melgeek" ? { travelMin: 0.1, travelMax: 4.0, travelStep: 0.05, rtMin: 0.01, rtMax: 2.0, rtStep: 0.01 }
       : spec.brand === "wooting" ? { travelMin: 0.1, travelMax: 4.0, travelStep: 0.1, rtMin: 0.15, rtMax: 2.35, rtStep: 0.05 }
       : { travelMin: 0.1, travelMax: 4.0, travelStep: 0.05, rtMin: 0.02, rtMax: 2.0, rtStep: 0.02 };
     return {
@@ -587,12 +608,14 @@
     const madFilters = MAD_MODELS.map((m) => makeFilterEntry(I, { ...m, brand: "mad", vid: MAD_VID, usagePage: 0xff60, usage: 0x61 }, false).filters[0]);
     const venomFilters = VENOM_PIDS.map((pid) => makeFilterEntry(I, { brand: "venom", vid: VENOM_VID, pid, name: "Venom 60HE", layout: "60", row: 5, col: 14, usagePage: 0xff53, usage: 0x61 }, false).filters[0]);
     const wootingFilters = WOOTING_MODELS.map((m) => makeFilterEntry(I, { ...m, brand: "wooting", vid: WOOTING_VID, usagePage: m.arm ? 0xff55 : 0x1337, usage: 0x01 }, false).filters[0]);
+    const melgeekFilters = MELGEEK_MODELS.map((m) => makeFilterEntry(I, { ...m, brand: "melgeek", vid: MELGEEK_VID, usagePage: 0xff60, usage: 0x61 }, false).filters[0]);
 
     const madGroup = { controller: buildHeControllerClass(I, "mad"), meta: { deviceType: qo.KEYBOARD, solutionProvider: No.COMPX }, filters: madFilters };
     const venomGroup = { controller: buildHeControllerClass(I, "venom"), meta: { deviceType: qo.KEYBOARD, solutionProvider: No.COMPX }, filters: venomFilters };
     const wootingGroup = { controller: buildHeControllerClass(I, "wooting"), meta: { deviceType: qo.KEYBOARD, solutionProvider: No.COMPX }, filters: wootingFilters };
+    const melgeekGroup = { controller: buildHeControllerClass(I, "melgeek"), meta: { deviceType: qo.KEYBOARD, solutionProvider: No.COMPX }, filters: melgeekFilters };
 
-    I.pge.push(madGroup, venomGroup, wootingGroup);
+    I.pge.push(madGroup, venomGroup, wootingGroup, melgeekGroup);
 
     const prevGetFilter = I.gm.getFilter.bind(I.gm);
     I.gm.getFilter = (dev) => {
@@ -609,6 +632,9 @@
       const madCol = cols.find((c) => c.usagePage === 0xff60);
       if (dev.vendorId === MAD_VID && madCol) {
         return synth("mad", madCol.usagePage, madCol.usage ?? 0x61, "MAD60/68 HE", inferHeLayout(dev.productName, dev.productId));
+      }
+      if (dev.vendorId === MELGEEK_VID && madCol) {
+        return synth("melgeek", madCol.usagePage, madCol.usage ?? 0x61, "MelGeek MADE68 Pro", inferHeLayout(dev.productName, dev.productId));
       }
       const venomCol = cols.find((c) => c.usagePage === 0xff53);
       if (dev.vendorId === VENOM_VID && venomCol) {
@@ -749,11 +775,14 @@
         const lbCard = document.getElementById("he-light-bar");
         if (lbCard?._paint) lbCard._paint(ex.lightBarMode ?? 1);
         else if (!lbCard) {
+          const isMelGeek = caps.brand === "melgeek";
           lightHost.appendChild(createHeCard({
             id: "he-light-bar",
-            title: "Wooting 80HE LED Bar",
-            desc: "Controls the front LED indicator bar independently from key backlighting.",
-            options: [{ label: "Off", value: 0 }, { label: "Static", value: 1 }, { label: "Status", value: 2 }, { label: "Rainbow", value: 3 }],
+            title: isMelGeek ? `${caps.label} Light Box` : "Wooting 80HE LED Bar",
+            desc: isMelGeek
+              ? "Controls the rear Light Box ambient zone independently from key backlighting."
+              : "Controls the front LED indicator bar independently from key backlighting.",
+            options: [{ label: "Off", value: 0 }, { label: "Static", value: 1 }, { label: isMelGeek ? "Breath" : "Status", value: 2 }, { label: "Rainbow", value: 3 }],
             activeVal: ex.lightBarMode ?? 1,
             onSelect: (v) => ctrl.setLightBarMode(v),
           }));

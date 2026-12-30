@@ -896,9 +896,10 @@
         <div class="lv-section">
           <div class="lv-section-hdr">
             <span class="lv-section-title">Hall-Effect Keyboards · Demo</span>
-            <span class="lv-section-count">8 presets</span>
+            <span class="lv-section-count">9 presets</span>
           </div>
           <div class="lv-grid">
+            <button type="button" class="lv-tile" data-lv-he="made68-pro"><span class="lv-tile-name">MADE68 Pro</span><span class="lv-tile-sub">65% · Light Box</span></button>
             <button type="button" class="lv-tile" data-lv-he="mad60-v1"><span class="lv-tile-name">MAD60 HE</span><span class="lv-tile-sub">60% · V1</span></button>
             <button type="button" class="lv-tile" data-lv-he="mad60-v2"><span class="lv-tile-name">MAD60 HE V2</span><span class="lv-tile-sub">60% · V2</span></button>
             <button type="button" class="lv-tile" data-lv-he="mad68-v1"><span class="lv-tile-name">MAD68 HE</span><span class="lv-tile-sub">65% · V1</span></button>
