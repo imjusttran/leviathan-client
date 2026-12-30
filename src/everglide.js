@@ -200,7 +200,7 @@
         this._hwPerfCache = new Map();
         this._validPos = new Set();
         this._supportsIntervalRt = false;
-        this._evExtras = { shakeOpt: 0, sysMode: 0, rtMode: 1, stripMode: 1 };
+        this._evExtras = { shakeOpt: 0, sysMode: 0, rtMode: 1, stripMode: 1, reportRate: 8000 };
         this._calibrating = false;
         this._calRows = this._makeEmptyCalRows();
       }
@@ -294,6 +294,7 @@
             await this._syncFromHardware(summary);
           }
           try { sessionStorage.setItem(key, JSON.stringify(summary)); } catch (_) {}
+          syncEverglideCards();
         }
       }
 
@@ -302,9 +303,16 @@
           const pv = await this._exchange([1, 1]);
           this._supportsIntervalRt = pv[2] > 1 || (pv[2] === 1 && pv[3] >= 3);
           this._evExtras.rtMode = this._supportsIntervalRt ? 2 : 1;
+          if (pv[2] > 0 || pv[3] > 0 || pv[4] > 0) {
+            summary.deviceConfig.version = `${pv[2]}.${pv[3]}.${pv[4] ?? 0}`;
+          }
         } catch (_) {}
         try { const sh = await this._exchange([2, 16, 1]); this._evExtras.shakeOpt = sh[3] === 1 ? 1 : 0; } catch (_) {}
-        try { const sm = await this._exchange([2, 4, 1]); this._evExtras.sysMode = sm[3] === 1 ? 1 : 0; } catch (_) {}
+        try {
+          const sm = await this._exchange([2, 4, 1]);
+          this._evExtras.sysMode = sm[3] === 1 ? 1 : 0;
+          summary.deviceConfig.keyboardConfig.macSwitch = this._evExtras.sysMode;
+        } catch (_) {}
         try { const st = await this._exchange([5, 1, 1, 0]); this._evExtras.stripMode = st[4] ? st[5] : 0; } catch (_) {}
         try { const pr = await this._exchange([2, 3, 1]); summary.deviceConfig.profile = pr[3] || 0; } catch (_) {}
         try {
@@ -334,6 +342,8 @@
         const kt = summary.deviceConfig.keysTravel;
         const kr = summary.deviceConfig.keysRt;
         let dzTop = 0.15, dzBot = 0.15;
+        let gotDeadZone = false;
+        let observedRtMode = 0;
         for (let r = 0; r < layer0.length; r++) {
           for (let c = 0; c < layer0[r].length; c++) {
             const cell = layer0[r][c];
@@ -349,7 +359,10 @@
                 const rtr = Number((le16(b, 13) / 1000).toFixed(2));
                 dzTop = le16(b, 15) / 1000;
                 dzBot = le16(b, 17) / 1000;
+                gotDeadZone = true;
                 const on = b[4] ? 1 : 0;
+                if (b[4] === 2 && this._supportsIntervalRt) observedRtMode = 2;
+                else if (b[4] === 1 && observedRtMode === 0) observedRtMode = 1;
                 cell.keyTravel = { point: act };
                 cell.keyRt = { on, pressRt: rtp, releaseRt: rtr };
                 if (kt?.[pr]?.[pc]) kt[pr][pc] = { point: act };
@@ -358,7 +371,10 @@
             } catch (_) {}
           }
         }
-        summary.deviceConfig.deadZoneConfig = { top: Number(dzTop.toFixed(2)), bottom: Number(dzBot.toFixed(2)) };
+        if (observedRtMode) this._evExtras.rtMode = observedRtMode;
+        if (gotDeadZone) {
+          summary.deviceConfig.deadZoneConfig = { top: Number(dzTop.toFixed(2)), bottom: Number(dzBot.toFixed(2)) };
+        }
       }
 
       // Wired keyboard: omit wireless battery so ATK HUB treats it as wired USB
@@ -588,6 +604,12 @@
       async setSystemMode(mode) {
         const v = mode ? 1 : 0;
         this._evExtras.sysMode = v;
+        const sum = this.getSummary();
+        if (sum) {
+          sum.deviceConfig = sum.deviceConfig || {};
+          sum.deviceConfig.keyboardConfig = { ...(sum.deviceConfig.keyboardConfig || {}), macSwitch: v };
+          this.saveSummary(sum);
+        }
         if (this._isReal) {
           await this._exchange([2, 4, 2, v], true).catch(() => {});
         }
@@ -809,6 +831,7 @@
       btn.addEventListener("click", async () => {
         paint(opt.value);
         await onSelect(opt.value);
+        syncEverglideCards();
       });
       btns.push({ el: btn, val: opt.value });
       row.appendChild(btn);

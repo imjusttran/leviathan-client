@@ -149,6 +149,49 @@
   }
 
   const isValidMm = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
+  const clampMm = (v, min = 0, max = 4.0) => (isValidMm(v) ? Math.min(max, Math.max(min, v)) : null);
+
+  function applyMatrixToKeyActions(summary, rows, cols) {
+    const kt = summary?.deviceConfig?.keysTravel;
+    const kr = summary?.deviceConfig?.keysRt;
+    const layer0 = summary?.keyActions?.[0];
+    if (!Array.isArray(layer0)) return;
+    for (const row of layer0) {
+      if (!Array.isArray(row)) continue;
+      for (const cell of row) {
+        const r = cell?.position?.[0];
+        const c = cell?.position?.[1];
+        if (typeof r !== "number" || typeof c !== "number" || r < 0 || r >= rows || c < 0 || c >= cols) continue;
+        if (kt?.[r]?.[c] && isValidMm(kt[r][c].point)) {
+          cell.keyTravel = { ...(cell.keyTravel || {}), point: kt[r][c].point };
+        }
+        if (kr?.[r]?.[c]) {
+          cell.keyRt = {
+            on: kr[r][c].on ? 1 : 0,
+            pressRt: isValidMm(kr[r][c].pressRt) ? kr[r][c].pressRt : 0.5,
+            releaseRt: isValidMm(kr[r][c].releaseRt) ? kr[r][c].releaseRt : 0.5,
+          };
+        }
+      }
+    }
+  }
+
+  function formatSyncStatus(status, label) {
+    switch (status) {
+      case "synced":
+        return { title: `${label} — Synced`, desc: "Current settings were read directly from keyboard hardware." };
+      case "partial":
+        return { title: `${label} — Partial Sync`, desc: "Some hardware reports timed out; unread fields kept defaults." };
+      case "timeout":
+        return { title: `${label} — Sync Timeout`, desc: "Keyboard did not reply to read requests; showing default values." };
+      case "unsupported_protocol":
+        return { title: `${label} — Sync Unavailable`, desc: "Read protocol is unverified for this device; no read commands were sent." };
+      case "demo":
+        return { title: `${label} — Demo Mode`, desc: "Simulated device state." };
+      default:
+        return { title: `${label} — Pending Sync`, desc: "Waiting to read settings from keyboard hardware." };
+    }
+  }
 
   function getHeCapabilities(brand, pid, name) {
     const n = String(name || "").toLowerCase();
@@ -243,11 +286,13 @@
         const pid = device?.productId ?? 0;
         const name = this._custom?.name || device?.productName || "";
         this._caps = getHeCapabilities(brand, pid, name);
+        this._syncStatus = this._isReal ? (brand === "melgeek" ? "unsupported_protocol" : "pending") : "demo";
         this._heExtras = {
           tachyon: false,
           dynamicLight: false,
           lightBarMode: 1,
           reportRate: this._caps.maxPollingRate,
+          syncStatus: this._syncStatus,
         };
       }
 
@@ -285,6 +330,292 @@
         const p = this._hidQueue.then(run, run);
         this._hidQueue = p.catch(() => {});
         return p;
+      }
+
+      _exchangeReport(bytes, matchFn, timeoutMs = 400, opts = {}) {
+        if (!this._isReal || typeof this._hidDevice.addEventListener !== "function") {
+          return Promise.resolve(null);
+        }
+        const dev = this._hidDevice;
+        const size = opts.size ?? 32;
+        const reportId = opts.reportId ?? 0;
+        const useFeature = !!opts.feature;
+        return new Promise((resolve) => {
+          let settled = false;
+          let timer = null;
+          const cleanup = () => {
+            if (timer !== null) {
+              clearTimeout(timer);
+              timer = null;
+            }
+            if (typeof dev.removeEventListener === "function") {
+              try { dev.removeEventListener("inputreport", onInput); } catch (_) {}
+            }
+          };
+          const done = (val) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            resolve(val);
+          };
+          const onInput = (ev) => {
+            try {
+              const d = ev?.data;
+              const u8 = d instanceof Uint8Array
+                ? d
+                : d?.buffer
+                  ? new Uint8Array(d.buffer, d.byteOffset || 0, d.byteLength ?? d.buffer.byteLength)
+                  : new Uint8Array(0);
+              if (!matchFn || matchFn(u8, ev?.reportId ?? 0)) done(u8);
+            } catch (_) {}
+          };
+          try { dev.addEventListener("inputreport", onInput); } catch (_) { done(null); return; }
+          timer = setTimeout(() => done(null), timeoutMs);
+          const tx = useFeature
+            ? this._sendFeature(reportId, bytes)
+            : this._sendReport(bytes, size, reportId);
+          tx.catch(() => done(null));
+        });
+      }
+
+      async _syncFromHardware(summary) {
+        const setStatus = (s) => {
+          this._syncStatus = s;
+          this._heExtras.syncStatus = s;
+          if (summary?.deviceConfig) summary.deviceConfig.syncStatus = s;
+          return s;
+        };
+        if (!this._isReal) return { status: setStatus("demo"), synced: false, hits: 0, attempts: 0 };
+        if (brand === "melgeek") {
+          return { status: setStatus("unsupported_protocol"), synced: false, hits: 0, attempts: 0 };
+        }
+        if (typeof setTimeout !== "function") {
+          if (brand === "wooting") {
+            const isArm = this._isWootingArm();
+            await this._sendFeature(isArm ? 1 : 0, [isArm ? 0xd1 : 0xd0, 0xda, 33, 0, 0, 0, 0]).catch(() => {});
+          }
+          return { status: setStatus("timeout"), synced: false, hits: 0, attempts: 0 };
+        }
+        if (!summary?.deviceConfig) return { status: setStatus("timeout"), synced: false, hits: 0, attempts: 0 };
+
+        const rows = this._rows;
+        const cols = this._cols;
+        const total = rows * cols;
+        const dc = summary.deviceConfig;
+        if (!Array.isArray(dc.keysTravel)) {
+          dc.keysTravel = Array.from({ length: rows }, () => Array.from({ length: cols }, () => ({ point: 1.5 })));
+        }
+        if (!Array.isArray(dc.keysRt)) {
+          dc.keysRt = Array.from({ length: rows }, () => Array.from({ length: cols }, () => ({ on: 1, pressRt: 0.5, releaseRt: 0.5 })));
+        }
+        let attempts = 0;
+        let hits = 0;
+        let matrixDirty = false;
+        const timeoutMs = 300;
+
+        if (brand === "mad") {
+          // OpenMAD read: BUFFER_TOG_TH (0x0D), FlashOp.NORMAL (0x00)
+          for (let off = 0; off < total; off += 11) {
+            const count = Math.min(11, total - off);
+            attempts++;
+            const reply = await this._exchangeReport(
+              [0x03, 0x96, 0x0d, 0, 0, (off >> 8) & 0xff, off & 0xff, count, 0x00],
+              (u8) => u8.length >= 9 + count * 2 && u8[0] === 0x03 && u8[2] === 0x0d && ((u8[5] << 8) | u8[6]) === off,
+              timeoutMs,
+              { size: 32, reportId: 0 }
+            );
+            if (!reply) continue;
+            hits++;
+            matrixDirty = true;
+            for (let k = 0; k < count; k++) {
+              const idx = off + k;
+              const r = Math.floor(idx / cols);
+              const c = idx % cols;
+              const raw = (reply[9 + k * 2] << 8) | reply[9 + k * 2 + 1];
+              const mm = clampMm(raw / 1000, 0, 4.0);
+              if (mm !== null && dc.keysTravel[r]?.[c]) dc.keysTravel[r][c] = { point: mm };
+            }
+          }
+          // OpenMAD read: BUFFER_RT (0x0E), 4 keys/pkt (5 bytes each)
+          for (let off = 0; off < total; off += 4) {
+            const count = Math.min(4, total - off);
+            attempts++;
+            const reply = await this._exchangeReport(
+              [0x03, 0x96, 0x0e, 0, 0, (off >> 8) & 0xff, off & 0xff, count, 0x00],
+              (u8) => u8.length >= 9 + count * 5 && u8[0] === 0x03 && u8[2] === 0x0e && ((u8[5] << 8) | u8[6]) === off,
+              timeoutMs,
+              { size: 32, reportId: 0 }
+            );
+            if (!reply) continue;
+            hits++;
+            matrixDirty = true;
+            for (let k = 0; k < count; k++) {
+              const idx = off + k;
+              const r = Math.floor(idx / cols);
+              const c = idx % cols;
+              const base = 9 + k * 5;
+              const on = reply[base] ? 1 : 0;
+              const rel = clampMm(((reply[base + 1] << 8) | reply[base + 2]) / 1000, 0, 4.0);
+              const prs = clampMm(((reply[base + 3] << 8) | reply[base + 4]) / 1000, 0, 4.0);
+              if (dc.keysRt[r]?.[c]) {
+                dc.keysRt[r][c] = { on, pressRt: prs ?? 0.5, releaseRt: rel ?? 0.5 };
+              }
+            }
+          }
+          if (this._caps.hasRgb) {
+            attempts++;
+            const lReply = await this._exchangeReport(
+              [0x07, 0x41, 0x00],
+              (u8) => u8.length >= 6 && u8[0] === 0x07 && u8[1] === 0x41,
+              timeoutMs,
+              { size: 32, reportId: 0 }
+            );
+            if (lReply) {
+              hits++;
+              dc.lightConfig = {
+                ...(dc.lightConfig || {}),
+                enabled: lReply[2] !== 0,
+                mode: lReply[3],
+                brightness: Math.round(lReply[4] / 2.55),
+                speed: Math.round(lReply[5] / 2.55),
+              };
+            }
+          }
+        } else if (brand === "venom") {
+          for (let chunk = 0; chunk < 16 && chunk * 8 < total; chunk++) {
+            attempts++;
+            const reply = await this._exchangeReport(
+              [0xa0, 0x01, chunk, 0x08],
+              (u8) => u8.length >= 12 && u8[0] === 0xa0 && u8[2] === chunk,
+              timeoutMs,
+              { size: 64, reportId: 0 }
+            );
+            if (reply) {
+              hits++;
+              matrixDirty = true;
+              for (let k = 0; k < 8; k++) {
+                const idx = chunk * 8 + k;
+                if (idx >= total) break;
+                const r = Math.floor(idx / cols);
+                const c = idx % cols;
+                const mm = clampMm(reply[4 + k] / 100, 0, 4.0);
+                if (mm !== null && dc.keysTravel[r]?.[c]) dc.keysTravel[r][c] = { point: mm };
+              }
+            }
+          }
+          for (let chunk = 0; chunk < 16 && chunk * 8 < total; chunk++) {
+            attempts++;
+            const pReply = await this._exchangeReport(
+              [0xa1, 0x01, chunk, 0x08],
+              (u8) => u8.length >= 12 && u8[0] === 0xa1 && u8[2] === chunk,
+              timeoutMs,
+              { size: 64, reportId: 0 }
+            );
+            attempts++;
+            const rReply = await this._exchangeReport(
+              [0xa2, 0x01, chunk, 0x08],
+              (u8) => u8.length >= 12 && u8[0] === 0xa2 && u8[2] === chunk,
+              timeoutMs,
+              { size: 64, reportId: 0 }
+            );
+            if (pReply || rReply) {
+              if (pReply) hits++;
+              if (rReply) hits++;
+              matrixDirty = true;
+              for (let k = 0; k < 8; k++) {
+                const idx = chunk * 8 + k;
+                if (idx >= total) break;
+                const r = Math.floor(idx / cols);
+                const c = idx % cols;
+                const prev = dc.keysRt[r]?.[c] || { on: 1, pressRt: 0.5, releaseRt: 0.5 };
+                const prs = pReply ? clampMm(pReply[4 + k] / 100, 0, 4.0) : prev.pressRt;
+                const rel = rReply ? clampMm(rReply[4 + k] / 100, 0, 4.0) : prev.releaseRt;
+                if (dc.keysRt[r]?.[c]) {
+                  dc.keysRt[r][c] = { on: (prs ?? 0) > 0 || (rel ?? 0) > 0 ? 1 : 0, pressRt: prs ?? prev.pressRt, releaseRt: rel ?? prev.releaseRt };
+                }
+              }
+            }
+          }
+          attempts++;
+          const rgbReply = await this._exchangeReport(
+            [0x23, 0x02],
+            (u8) => u8.length >= 10 && u8[0] === 0x23,
+            timeoutMs,
+            { size: 64, reportId: 0 }
+          );
+          if (rgbReply) {
+            hits++;
+            dc.lightConfig = {
+              ...(dc.lightConfig || {}),
+              enabled: rgbReply[1] !== 0,
+              color: [rgbReply[3], rgbReply[4], rgbReply[5]],
+              mode: rgbReply[7],
+              speed: Math.max(0, Math.min(100, rgbReply[8])),
+              brightness: Math.max(0, Math.min(100, rgbReply[9])),
+            };
+          }
+          attempts++;
+          const dynReply = await this._exchangeReport(
+            [0x24, 0x02],
+            (u8) => u8.length >= 2 && u8[0] === 0x24,
+            timeoutMs,
+            { size: 64, reportId: 0 }
+          );
+          if (dynReply) {
+            hits++;
+            this._heExtras.dynamicLight = dynReply[1] !== 0;
+          }
+        } else if (brand === "wooting") {
+          const isArm = this._isWootingArm();
+          const hdr = isArm ? 0xd1 : 0xd0;
+          const rid = isArm ? 1 : 0;
+          attempts++;
+          const cfgReply = await this._exchangeReport(
+            [hdr, 0xda, 33, 0, 0, 0, 0],
+            (u8) => u8.length >= 4 && (u8[0] === hdr || u8[0] === 0xd0 || u8[0] === 0xd1) && u8[2] === 33,
+            timeoutMs,
+            { feature: true, reportId: rid }
+          );
+          if (cfgReply) {
+            hits++;
+            const rateIdx = cfgReply[4];
+            if (typeof rateIdx === "number" && this._caps.pollingRates[rateIdx]) {
+              const hz = this._caps.pollingRates[rateIdx];
+              this._heExtras.reportRate = hz;
+              dc.keyboardConfig = { ...(dc.keyboardConfig || {}), reportRate: hz };
+            }
+          }
+          attempts++;
+          const tachReply = await this._exchangeReport(
+            [hdr, 0xda, 0x20, 0, 0, 0, 0],
+            (u8) => u8.length >= 4 && (u8[0] === hdr || u8[0] === 0xd0 || u8[0] === 0xd1) && u8[2] === 0x20,
+            timeoutMs,
+            { feature: true, reportId: rid }
+          );
+          if (tachReply) {
+            hits++;
+            this._heExtras.tachyon = tachReply[3] !== 0;
+          }
+          if (this._caps.hasLightBar) {
+            attempts++;
+            const lbReply = await this._exchangeReport(
+              [hdr, 0xda, 0x26, 0, 0, 0, 0],
+              (u8) => u8.length >= 4 && (u8[0] === hdr || u8[0] === 0xd0 || u8[0] === 0xd1) && u8[2] === 0x26,
+              timeoutMs,
+              { feature: true, reportId: rid }
+            );
+            if (lbReply) {
+              hits++;
+              this._heExtras.lightBarMode = Math.max(0, Math.min(3, lbReply[3]));
+            }
+          }
+        }
+
+        if (matrixDirty) applyMatrixToKeyActions(summary, rows, cols);
+        const status = hits === 0 ? "timeout" : hits < attempts ? "partial" : "synced";
+        setStatus(status);
+        this.saveSummary(summary);
+        return { status, synced: hits > 0, hits, attempts };
       }
 
       async connect() {
@@ -330,9 +661,15 @@
             Object.assign(summary.deviceConfig.travelInfo, custom.travelInfo);
           }
           try { sessionStorage.setItem(key, JSON.stringify(summary)); } catch (_) {}
-        }
-
-        if (this._isReal && brand === "wooting") {
+          if (this._isReal) {
+            await this._syncFromHardware(summary).catch(() => {});
+          } else {
+            this._syncStatus = "demo";
+            this._heExtras.syncStatus = "demo";
+          }
+          try { sessionStorage.setItem(key, JSON.stringify(summary)); } catch (_) {}
+          syncHeCards();
+        } else if (this._isReal && brand === "wooting") {
           const isArm = this._isWootingArm();
           await this._sendFeature(isArm ? 1 : 0, [isArm ? 0xd1 : 0xd0, 0xda, 33, 0, 0, 0, 0]).catch(() => {});
         }
@@ -649,7 +986,7 @@
   };
 
   // Export pure capability helper for inspection & tests
-  window.__HeCaps = { getHeCapabilities, getOutputReportMeta, getFeatureReportSize };
+  window.__HeCaps = { getHeCapabilities, getOutputReportMeta, getFeatureReportSize, applyMatrixToKeyActions, syncHeCards };
 
   function createHeCard({ id, title, desc, options, activeVal, onSelect }) {
     const card = document.createElement("div");
@@ -659,6 +996,7 @@
     const hdr = document.createElement("div");
     hdr.style.cssText = "font-size:13.5px;font-weight:700;";
     hdr.textContent = title;
+    card._setTitle = (t) => { hdr.textContent = t; };
     card.appendChild(hdr);
     const btns = [];
     const paint = (cur) => {
@@ -690,6 +1028,7 @@
       const d = document.createElement("div");
       d.style.cssText = "font-size:12px;line-height:1.45;color:var(--lv-muted,#92969f);";
       d.textContent = desc;
+      card._setDesc = (t) => { d.textContent = t; };
       card.appendChild(d);
     }
     return card;
@@ -697,6 +1036,7 @@
 
   let lastHeKey = "";
   function syncHeCards() {
+    if (typeof document === "undefined") return;
     const ctrl = window.__atkInternals?.gm?.getCurrentApi?.();
     if (!ctrl || !ctrl.__heBrand || !ctrl._caps) {
       if (lastHeKey) {
@@ -713,10 +1053,21 @@
       lastHeKey = key;
     }
 
-    // 1. Performance Settings: Polling Rate + Wooting Tachyon Mode
+    // 1. Performance Settings: Sync Status + Polling Rate + Wooting Tachyon Mode
     const perfAnchor = document.getElementById("performance-setting-win-lock") || document.getElementById("performance-setting-mac-switch");
     const perfCol = perfAnchor?.closest(".atk-card")?.parentElement || perfAnchor?.parentElement?.parentElement;
     if (perfCol) {
+      const syncInfo = formatSyncStatus(ctrl._syncStatus || ex.syncStatus, caps.label);
+      const stCard = document.getElementById("he-sync-status");
+      if (stCard) {
+        stCard._setTitle?.(syncInfo.title);
+        stCard._setDesc?.(syncInfo.desc);
+        stCard.setAttribute?.("data-sync-status", ctrl._syncStatus || ex.syncStatus || "pending");
+      } else {
+        const el = createHeCard({ id: "he-sync-status", title: syncInfo.title, desc: syncInfo.desc });
+        el.setAttribute?.("data-sync-status", ctrl._syncStatus || ex.syncStatus || "pending");
+        perfCol.appendChild(el);
+      }
       const prCard = document.getElementById("he-perf-polling");
       if (prCard?._paint) prCard._paint(ex.reportRate || caps.maxPollingRate);
       else if (!prCard) {
